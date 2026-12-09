@@ -155,7 +155,7 @@ test('workspace home links to real reviews and ending a review preserves the sav
     await ask()
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
-    assert(await menu.evaluate((e) => e === document.activeElement))
+    await menu.and(page.locator(':focus')).waitFor()
     await ask()
     await dialog
       .getByRole('button', { name: 'End review', exact: true })

@@ -312,7 +312,7 @@ test('diagram narration follows complete audio, keeps paused steps, and stops on
   await voiceSettings.waitFor()
   await page.keyboard.press('Escape')
   await voiceSettings.waitFor({ state: 'hidden' })
-  assert(await options.evaluate((el) => el === document.activeElement))
+  await options.and(page.locator(':focus')).waitFor()
   assert.equal(texts.length, speechBeforeSetup)
   assert.deepEqual(pageErrors, [])
 })
