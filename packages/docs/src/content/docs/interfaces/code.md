@@ -22,3 +22,5 @@ Edit the proposed source in CodeMirror, then save or submit it to return the exa
   }
 }
 ```
+
+Provide a custom language name and `keywords`, an array of case-sensitive identifiers, for domain-specific highlighting.

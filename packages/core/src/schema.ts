@@ -1,18 +1,41 @@
+import { historyAnswer } from './git-plan.ts'
+import { contentBlocks } from './content.ts'
 import { payloads, walkthroughTargetsExist } from './catalog.ts'
 import { z } from 'zod'
 const text = z.string().trim().min(1).max(10000)
+const authoring = {
+  guide: text.optional(),
+  content: contentBlocks.optional(),
+  context: text.optional(),
+  group: z.string().trim().min(1).max(120).optional(),
+  key: z
+    .string()
+    .regex(/^[a-z][a-z0-9_-]{0,63}$/)
+    .optional(),
+}
 const option = z.object({
   id: text,
   label: text,
-  tradeoffs: text,
+  tradeoffs: text.optional(),
+  content: contentBlocks.optional(),
   recommended: z.boolean().optional(),
 })
 export const decision = z
   .object({
+    ...authoring,
+    prompt: text.optional(),
     kind: z.literal('decision'),
     tags: z.array(text).max(32).optional(),
     title: text,
-    options: z.array(option).min(1).max(100),
+    options: z
+      .array(
+        option.refine(
+          (o) => !!(o.tradeoffs || o.content),
+          'Provide tradeoffs or content',
+        ),
+      )
+      .min(1)
+      .max(100),
     status: z.enum(['asked', 'defaulted']).optional(),
     default: text.optional(),
     allow_other: z.boolean().default(true),
@@ -41,6 +64,7 @@ export const decision = z
     },
   )
 const fields = {
+  ...authoring,
   title: text,
   source: decision.shape.source,
   evidence: decision.shape.evidence,
@@ -71,6 +95,7 @@ const resource = z.url({ protocol: /^https$/ }).refine((s) => {
 const html = z.object({
   ...fields,
   kind: z.literal('html'),
+  display_only: z.literal(false).optional(),
   assets: z
     .object({
       scripts: z.array(resource).max(10).optional(),
@@ -86,6 +111,14 @@ const html = z.object({
     })
     .passthrough(),
 })
+const displayHtml = z.object({
+  ...fields,
+  kind: z.literal('html'),
+  display_only: z.literal(true),
+  html: z.string().max(200000),
+  expects: z.never().optional(),
+  assets: z.never().optional(),
+})
 const catalog = Object.entries(payloads).map(([kind, shape]) => {
   const schema = z.object({ ...fields, kind: z.literal(kind), ...shape })
   return kind === 'diagram'
@@ -98,7 +131,14 @@ const catalog = Object.entries(payloads).map(([kind, shape]) => {
       )
     : schema
 })
-export const itemSchema = z.union([decision, claim, defaults, html, ...catalog])
+export const itemSchema = z.union([
+  decision,
+  claim,
+  defaults,
+  html,
+  displayHtml,
+  ...catalog,
+])
 export const tools = {
   decisions_query: z.object({
     text: z.string().max(1000).default(''),
@@ -116,15 +156,23 @@ export const tools = {
     review_id: z.uuid(),
     item_id: z.uuid(),
     patch: z.record(z.string(), z.unknown()),
-    reply: text,
+    reply: text.optional(),
     parent_id: z.uuid().optional(),
   }),
   review_open: z.object({
     title: text,
-    items: z.array(itemSchema).min(1).max(100),
+    items: z
+      .array(itemSchema)
+      .min(1)
+      .max(100)
+      .refine((items) => {
+        const keys = items.flatMap((item) => (item.key ? [item.key] : []))
+        return new Set(keys).size === keys.length
+      }, 'Item keys must be unique'),
     mode: z.enum(['workspace', 'session']).optional(),
     ttl_hours: z.number().positive().max(87600).optional(),
   }),
+  review_close: z.object({ review_id: z.uuid() }),
   review_get: z.object({ review_id: z.uuid() }),
   review_status: z.object({ review_id: z.uuid() }),
   review_wait: z.object({
@@ -136,6 +184,7 @@ export const tools = {
 export const submission = z.record(
   z.uuid(),
   z.union([
+    historyAnswer,
     z.object({ option: text }),
     z.object({ other: text }),
     z.object({ code: z.string().max(100000) }),
@@ -152,11 +201,17 @@ export const anchor = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('node'),
     path: text,
-    ledger_id: z.string().regex(/^[a-f0-9]{12}$/).optional(),
+    ledger_id: z
+      .string()
+      .regex(/^[a-f0-9]{12}$/)
+      .optional(),
   }),
   z.object({
     type: z.literal('text'),
-    ledger_id: z.string().regex(/^[a-f0-9]{12}$/).optional(),
+    ledger_id: z
+      .string()
+      .regex(/^[a-f0-9]{12}$/)
+      .optional(),
     section_id: text.optional(),
     start: z.number().int().nonnegative().optional(),
     exact: z.string().min(1).max(10000),

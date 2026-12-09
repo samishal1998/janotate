@@ -27,3 +27,5 @@ Example MCP tool call.
   }
 }
 ```
+
+Use [content blocks](../../reference/content/) to combine formatted prose, tables, snippets and diffs in a single review item.

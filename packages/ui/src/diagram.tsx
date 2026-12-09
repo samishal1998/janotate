@@ -1,4 +1,4 @@
-import { NativeSelect, NativeSelectOption } from './components/ui/native-select'
+import { Select, SelectOption } from './components/ui/select'
 import React, { useMemo } from 'react'
 import GraphCanvas from './graph-canvas'
 import { graph, type WalkthroughStep } from '../../core/src/catalog'
@@ -238,13 +238,14 @@ function Drawing({
     }))
     const edges = Array.from(
       new Map<string, any>(
-        parsed.edges.map(([a, b]) => [
+        parsed.edges.map(([a, b, caption]) => [
           'edge:' + a + '->' + b,
           {
             id: 'edge:' + a + '->' + b,
             from: 'node:' + a,
             to: 'node:' + b,
-            label: a + ' → ' + b,
+            label: [a + ' → ' + b, caption].filter(Boolean).join(' · '),
+            caption,
           },
         ]),
       ).values(),
@@ -451,19 +452,17 @@ function Drawing({
       {model.edges.length > 0 && (
         <label className="edge-picker">
           Connection{' '}
-          <NativeSelect
+          <Select
             value={model.edges.some((e) => e.id === selected) ? selected : ''}
-            onChange={(e) => e.target.value && choose(e.target.value)}
+            onValueChange={(value) => value && choose(value)}
           >
-            <NativeSelectOption value="">
-              Select a connection
-            </NativeSelectOption>
+            <SelectOption value="">Select a connection</SelectOption>
             {model.edges.map((e) => (
-              <NativeSelectOption key={e.id} value={e.id}>
+              <SelectOption key={e.id} value={e.id}>
                 {e.label}
-              </NativeSelectOption>
+              </SelectOption>
             ))}
-          </NativeSelect>
+          </Select>
         </label>
       )}
       {active && (

@@ -1,4 +1,6 @@
-import { NativeSelect, NativeSelectOption } from './components/ui/native-select'
+import { Badge } from './components/ui/badge'
+import { RadioGroup, RadioChoice } from './components/ui/choice'
+import { Select, SelectOption } from './components/ui/select'
 import {
   Card,
   CardHeader,
@@ -7,6 +9,9 @@ import {
   CardFooter,
 } from './components/ui/card'
 import { Icon, itemIcon } from './components/icon'
+import { RichText } from './rich-text'
+import { GitHistory } from './git-history'
+import { Proposal } from './proposal'
 import { Input } from './components/ui/input'
 import { Discussion } from './discussion'
 import { flatten } from '../../core/src/catalog'
@@ -17,8 +22,14 @@ import { HtmlFrame } from './frame'
 import { AnnotationMode } from './annotation-tool'
 import React, { useState } from 'react'
 const SchemaReview = React.lazy(() => import('./schema-review'))
-export function Item({ item: i, review, post, stage, visit }) {
+export function Item({ item: i, review, post, stage, visit, studio = false }) {
   const annotating = React.useContext(AnnotationMode)
+  const [readerDiscussion, setReaderDiscussion] = useState(true)
+  const [studioDiscussion, setStudioDiscussion] = useState(false)
+  const discussionVisible = studio ? studioDiscussion : readerDiscussion
+  const setDiscussionVisible = studio
+    ? setStudioDiscussion
+    : setReaderDiscussion
   const [sourceRequest, setSourceRequest] = useState(null)
   const [draft, localDraft] = useState(null),
     [anchor, setAnchor] = useState<{
@@ -35,6 +46,7 @@ export function Item({ item: i, review, post, stage, visit }) {
     [pending, setPending] = useState(false)
   React.useLayoutEffect(() => {
     if (!visit) return
+    if (visit.thread) setDiscussionVisible(true)
     setAnchor({ ...visit.anchor })
     let target: HTMLElement
     let observer: MutationObserver
@@ -138,50 +150,54 @@ export function Item({ item: i, review, post, stage, visit }) {
   const saved =
     i.value === undefined
       ? null
-      : i.kind === 'decision'
-        ? i.options.some((o) => o.id === i.value)
-          ? { option: i.value }
-          : { other: i.value }
-        : i.kind === 'dbml'
-          ? {
-              dbmlEdit:
-                typeof i.value === 'string' ? i.value : dbmlText(i, i.value),
-            }
-          : i.kind === 'code'
-            ? { code: i.value }
-            : { values: i.value }
+      : i.kind === 'git_history'
+        ? i.value
+        : i.kind === 'decision'
+          ? i.options.some((o) => o.id === i.value)
+            ? { option: i.value }
+            : { other: i.value }
+          : i.kind === 'dbml'
+            ? {
+                dbmlEdit:
+                  typeof i.value === 'string' ? i.value : dbmlText(i, i.value),
+              }
+            : i.kind === 'code'
+              ? { code: i.value }
+              : { values: i.value }
   const answer =
     draft ??
     saved ??
-    (i.kind === 'ranking'
-      ? {
-          values: Object.fromEntries(
-            i.entries.map((e, n) => [e.id, String(n + 1)]),
-          ),
-        }
-      : i.kind === 'range'
+    (i.kind === 'git_history'
+      ? { format: 'git_plan_v1', base_revision: i.revision, operations: [] }
+      : i.kind === 'ranking'
         ? {
             values: Object.fromEntries(
-              i.scales.map((s) => [s.id, String(s.initial)]),
+              i.entries.map((e, n) => [e.id, String(n + 1)]),
             ),
           }
-        : i.kind === 'plan'
+        : i.kind === 'range'
           ? {
               values: Object.fromEntries(
-                flatten(i.nodes).map((n) => [n.id, 'proposed']),
+                i.scales.map((s) => [s.id, String(s.initial)]),
               ),
             }
-          : i.kind === 'dbml'
-            ? { dbmlEdit: i.source_text }
-            : i.kind === 'code'
-              ? { code: i.code }
-              : i.kind === 'scope_board'
-                ? {
-                    values: Object.fromEntries(
-                      i.cards.map((c) => [c.id, c.column]),
-                    ),
-                  }
-                : null)
+          : i.kind === 'plan'
+            ? {
+                values: Object.fromEntries(
+                  flatten(i.nodes).map((n) => [n.id, 'proposed']),
+                ),
+              }
+            : i.kind === 'dbml'
+              ? { dbmlEdit: i.source_text }
+              : i.kind === 'code'
+                ? { code: i.code }
+                : i.kind === 'scope_board'
+                  ? {
+                      values: Object.fromEntries(
+                        i.cards.map((c) => [c.id, c.column]),
+                      ),
+                    }
+                  : null)
   async function send(action, value) {
     setPending(true)
     try {
@@ -195,6 +211,7 @@ export function Item({ item: i, review, post, stage, visit }) {
   }
   function pickAnchor(next, { focusComposer = true } = {}) {
     setAnchor(next)
+    if (focusComposer) setDiscussionVisible(true)
     if (
       open &&
       focusComposer &&
@@ -232,7 +249,7 @@ export function Item({ item: i, review, post, stage, visit }) {
   }
   const open = review.state === 'open'
   const titleInReviewHeading =
-    review.items.length === 1 && i.title === review.title
+    studio || (review.items.length === 1 && i.title === review.title)
   function rowValue(key, value) {
     setDraft({ values: { ...answer?.values, [key]: value } })
   }
@@ -247,6 +264,7 @@ export function Item({ item: i, review, post, stage, visit }) {
           pending ||
           (!open &&
             ![
+              'git_history',
               'plan',
               'code',
               'diff',
@@ -259,13 +277,14 @@ export function Item({ item: i, review, post, stage, visit }) {
         }
       >
         <legend className="sr-only">{i.title}</legend>
-        <div className="item-grid">
+        <div className="item-grid" data-discussion={discussionVisible}>
           <Card className="question-card">
             <CardHeader data-compact={titleInReviewHeading}>
               <div className="item-meta">
-                <a
+                <Badge
+                  variant="secondary"
                   className="kind-chip"
-                  href={'/docs/interfaces/' + i.kind + '/'}
+                  render={<a href={'/docs/interfaces/' + i.kind + '/'} />}
                 >
                   <Icon name={itemIcon(i.kind)} />
                   {i.kind === 'dbml'
@@ -273,7 +292,25 @@ export function Item({ item: i, review, post, stage, visit }) {
                     : i.kind === 'pr_review'
                       ? 'PR review'
                       : i.kind.replaceAll('_', ' ')}
-                </a>
+                </Badge>
+                <Button
+                  className="discussion-toggle"
+                  size="icon-xs"
+                  variant="ghost"
+                  title={
+                    discussionVisible ? 'Hide discussion' : 'Show discussion'
+                  }
+                  aria-label={
+                    (discussionVisible
+                      ? 'Hide discussion for '
+                      : 'Show discussion for ') + i.title
+                  }
+                  aria-expanded={discussionVisible}
+                  aria-controls={'discussion-' + i.id}
+                  onClick={() => setDiscussionVisible(!discussionVisible)}
+                >
+                  <Icon name="chat" />
+                </Button>
                 <span
                   className="item-state"
                   data-state={i.skipped ? 'skipped' : i.status}
@@ -313,62 +350,106 @@ export function Item({ item: i, review, post, stage, visit }) {
                     : selection
                 }
               >
+                {i.context && (
+                  <div className="rich-text review-context">
+                    <RichText source={i.context} />
+                  </div>
+                )}
+                {i.kind === 'decision' && i.prompt && (
+                  <div className="rich-text decision-prompt">
+                    <RichText source={i.prompt} />
+                  </div>
+                )}
+                {i.content && (
+                  <div className="rich-text review-evidence">
+                    <RichText content={i.content} />
+                  </div>
+                )}
                 {i.kind === 'decision' && (
                   <>
-                    {i.options.map((o) => (
-                      <div
-                        className="option"
-                        data-guide-path={'option:' + o.id}
-                        key={o.id}
-                        onClickCapture={(event) => {
-                          if (!annotating) return
-                          event.preventDefault()
-                          event.stopPropagation()
-                          if (window.getSelection()?.isCollapsed)
-                            pickAnchor({ type: 'node', path: 'option:' + o.id })
-                        }}
-                      >
-                        <label>
-                          <input
-                            type="radio"
-                            name={i.id}
-                            checked={
-                              (answer?.option ??
-                                (!answer && i.status === 'defaulted'
-                                  ? i.default
-                                  : undefined)) === o.id
-                            }
-                            onChange={() => {
-                              setDraft({ option: o.id })
-                              send('answer', { option: o.id })
-                            }}
-                          />{' '}
-                          {o.label}
-                          {o.recommended && (
-                            <span className="recommended">
-                              <Icon name="spark" size={12} />
-                              Recommended
-                            </span>
-                          )}
-                          <small>{o.tradeoffs}</small>
-                        </label>
-                        {open && (
-                          <button
-                            className="annotation"
-                            title={'Comment on ' + o.label}
-                            aria-label={'Comment on ' + o.label}
-                            onClick={() =>
+                    <RadioGroup
+                      aria-label={i.title}
+                      disabled={!open}
+                      value={
+                        answer?.option ??
+                        (!answer && i.status === 'defaulted' ? i.default : null)
+                      }
+                      onValueChange={(option) => {
+                        setDraft({ option })
+                        send('answer', { option })
+                      }}
+                    >
+                      {i.options.map((o) => (
+                        <div
+                          className="option"
+                          data-guide-path={'option:' + o.id}
+                          key={o.id}
+                          onClickCapture={(event) => {
+                            if (!annotating) return
+                            event.preventDefault()
+                            event.stopPropagation()
+                            if (window.getSelection()?.isCollapsed)
                               pickAnchor({
                                 type: 'node',
                                 path: 'option:' + o.id,
                               })
-                            }
-                          >
-                            <Icon name="chat" size={15} />
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                          }}
+                        >
+                          <label>
+                            <span className="option-heading">
+                              <RadioChoice
+                                value={o.id}
+                                aria-labelledby={i.id + '-choice-' + o.id}
+                                aria-describedby={[
+                                  o.recommended &&
+                                    i.id + '-recommended-' + o.id,
+                                  i.id + '-detail-' + o.id,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')}
+                              />
+                              <span id={i.id + '-choice-' + o.id}>
+                                {o.label}
+                              </span>
+                            </span>
+                            {o.recommended && (
+                              <Badge
+                                variant="secondary"
+                                id={i.id + '-recommended-' + o.id}
+                                className="recommended"
+                              >
+                                <Icon name="spark" size={12} />
+                                Recommended
+                              </Badge>
+                            )}
+                            <div
+                              id={i.id + '-detail-' + o.id}
+                              className="rich-text option-tradeoffs"
+                            >
+                              <RichText
+                                source={o.tradeoffs}
+                                content={o.content}
+                              />
+                            </div>
+                          </label>
+                          {open && (
+                            <button
+                              className="annotation"
+                              title={'Comment on ' + o.label}
+                              aria-label={'Comment on ' + o.label}
+                              onClick={() =>
+                                pickAnchor({
+                                  type: 'node',
+                                  path: 'option:' + o.id,
+                                })
+                              }
+                            >
+                              <Icon name="chat" size={15} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </RadioGroup>
                     {i.allow_other !== false && (open || answer?.other) && (
                       <label data-guide-path="other">
                         Other{' '}
@@ -380,6 +461,14 @@ export function Item({ item: i, review, post, stage, visit }) {
                       </label>
                     )}
                   </>
+                )}
+                {i.kind === 'git_history' && (
+                  <GitHistory
+                    item={i}
+                    answer={answer}
+                    change={setDraft}
+                    open={open}
+                  />
                 )}
                 {i.kind === 'dbml' && (
                   <React.Suspense fallback={<p>Opening schema…</p>}>
@@ -399,6 +488,7 @@ export function Item({ item: i, review, post, stage, visit }) {
                     <CodeEditor
                       filename={i.filename}
                       language={i.language}
+                      keywords={i.keywords}
                       value={answer.code}
                       readOnly={!open || pending}
                       change={(code) => setDraft({ code })}
@@ -414,7 +504,22 @@ export function Item({ item: i, review, post, stage, visit }) {
                   change={(values) => setDraft({ values })}
                   anchor={pickAnchor}
                 />
+                {i.kind === 'html' && i.display_only && (
+                  <Proposal
+                    item={{
+                      ...i,
+                      sections: [
+                        { id: 'content', label: i.title, body: i.html },
+                      ],
+                    }}
+                    selection={anchor}
+                    anchor={pickAnchor}
+                    threads={threads}
+                    open={open}
+                  />
+                )}
                 {i.kind === 'html' &&
+                  !i.display_only &&
                   (open ? (
                     <HtmlFrame review={review.id} item={i.id} />
                   ) : (
@@ -430,24 +535,22 @@ export function Item({ item: i, review, post, stage, visit }) {
                       <span>
                         {c.label} {c.evidence}
                       </span>
-                      <NativeSelect
+                      <Select
                         value={answer?.values?.[c.id] ?? ''}
-                        onChange={(e) => rowValue(c.id, e.target.value)}
+                        onValueChange={(value) => rowValue(c.id, value)}
                       >
-                        <NativeSelectOption value="">
-                          Choose state
-                        </NativeSelectOption>
+                        <SelectOption value="">Choose state</SelectOption>
                         {['verified', 'wrong', 'research'].map((s) => (
-                          <NativeSelectOption key={s}>{s}</NativeSelectOption>
+                          <SelectOption key={s}>{s}</SelectOption>
                         ))}
-                      </NativeSelect>
+                      </Select>
                     </label>
                   ))}
                 {i.kind === 'defaults' &&
                   i.defaults.map((d) => (
                     <label key={d.id} data-guide-path={'default:' + d.id}>
                       {d.label}
-                      <input
+                      <Input
                         placeholder={d.value}
                         value={answer?.values?.[d.id] ?? d.value}
                         onChange={(e) =>
@@ -472,7 +575,7 @@ export function Item({ item: i, review, post, stage, visit }) {
             {open && i.kind !== 'html' && (
               <CardFooter>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   onClick={() =>
                     send(
                       'answer',
@@ -498,6 +601,7 @@ export function Item({ item: i, review, post, stage, visit }) {
             )}
           </Card>
           <Discussion
+            visible={discussionVisible}
             item={i}
             anchor={anchor}
             setAnchor={(location) => {

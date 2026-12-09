@@ -4,9 +4,22 @@ title: Read aloud
 
 Janotate can narrate a proposal section, a diagram walkthrough caption, or the current guided-review step. Choose a local CPU voice or connect an ElevenLabs-compatible speech provider. Audio plays in the browser.
 
+## Phonon 40M English
+
+Phonon runs on the Janotate server machine. Request access to [Gradium’s English 40M checkpoint](https://huggingface.co/gradium/phonon-40m-en) and set `HF_TOKEN` in the operator shell to a Hugging Face read token with access to it. The model uses the CC BY-NC 4.0 license. Start the upstream speech service with a persistent model cache:
+
+```sh
+docker run --rm -p 127.0.0.1:8880:8880 -e HF_TOKEN \
+  -e PTTS_MODEL=hf://gradium/phonon-40m-en -e PTTS_LANG=en -e PTTS_QUANT=q8 \
+  -v janotate-phonon:/home/phonon/.cache/huggingface \
+  ghcr.io/gradium-ai/ptts-openai-server:0.8.1
+```
+
+Once the model is loaded, select **Phonon 40M English** under **Voice** or run `janotate voice use phonon` for the project. Set `JANOTATE_PHONON_PORT` on Janotate and its CLI when mapping another loopback port. Janotate checks the loaded checkpoint before sending text. The English q8 weights are approximately 75 MB, downloaded separately from the npm package. [Gradium runtime guide](https://github.com/gradium-ai/xn-ptts/tree/main/ptts-openai-server)
+
 ## Enable it for a project
 
-Choose **Voice** in the workspace header. Select **Kitten Nano 0.8**, **Kokoro 82M v1.0**, or **Off**. **Use voice** switches to an installed pack. On a local server, **Install and use** downloads a missing pack before switching. Hosted reviewers can choose from the packs their server operator installed. The choice applies to this project.
+Choose **Voice** in the workspace header. Select **Phonon 40M English**, **Kitten Nano 0.8**, **Kokoro 82M v1.0**, or **Off**. **Use voice** switches to an installed pack. On a local server, **Install and use** downloads a missing pack before switching. Hosted reviewers can choose from the packs their server operator installed. The choice applies to this project.
 
 <img alt="Project voice settings showing Off, the two local voice packs and the optional external provider" src="../../screenshots/voice-settings.png" />
 

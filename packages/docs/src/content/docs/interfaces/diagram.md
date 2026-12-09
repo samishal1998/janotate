@@ -53,3 +53,5 @@ For narration, open the arrow on the **Play** button and choose **Play with audi
   }
 }
 ```
+
+Label a transition with `A -->|condition| B`. The condition appears on the canvas and in the connection selector. Comments and walkthrough targets still use `edge:A->B`. The [canary release rehearsal](../../guides/release-rehearsal/) combines parallel jobs, a promotion gate, rollback and a bounded resampling loop in one review.

@@ -1,3 +1,4 @@
+import { Slider } from './components/ui/slider'
 import React, { useEffect, useRef, useState } from 'react'
 import lottie from 'lottie-web/build/player/lottie_light'
 import type { AnimationItem } from 'lottie-web'
@@ -287,15 +288,15 @@ export default function MotionReview({ item, open, anchor, selection }) {
               {animation.fr} fps
             </span>
           </div>
-          <input
-            aria-label="Animation frame"
-            type="range"
+          <Slider
+            label="Animation frame"
+
             min={first}
             max={last}
             step={1}
             value={frame}
-            aria-valuetext={`Frame ${frame}`}
-            onChange={(e) => seek(Number(e.target.value))}
+            valueText={`Frame ${frame}`}
+            onValueChange={seek}
             disabled={!ready}
           />
           <div

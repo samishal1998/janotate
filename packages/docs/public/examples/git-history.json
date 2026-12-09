@@ -1,0 +1,45 @@
+{
+  "title": "Search release \u00b7 branch rehearsal",
+  "items": [
+    {
+      "kind": "git_history",
+      "title": "Prepare the search release",
+      "context": "Move tracing to observability, cherry-pick the timeout fix onto search, then add a commit describing the rollout. This example uses a fictional repository.",
+      "snapshot": {
+        "base": "1405df66cbe219b0bf6355bc3d60361a8376b6b4",
+        "branches": [
+          {
+            "ref": "refs/heads/feature/search",
+            "commits": [
+              {
+                "id": "2f2421252390318b1cb9255c4a6b5c4fc9c4d35b",
+                "subject": "Index document titles"
+              },
+              {
+                "id": "3155a9fe8124f1f1f448bc2f19a5d06a48aecb79",
+                "subject": "Expose search endpoint"
+              },
+              {
+                "id": "46e9f413ea031cf5692eaabea105b0cd8cafcdb9",
+                "subject": "Trace slow queries"
+              }
+            ]
+          },
+          {
+            "ref": "refs/heads/release/maintenance",
+            "commits": [
+              {
+                "id": "6b98cc8b3e9142561019af554715d0a7308f53fa",
+                "subject": "Correct timeout units"
+              }
+            ]
+          },
+          {
+            "ref": "refs/heads/observability",
+            "commits": []
+          }
+        ]
+      }
+    }
+  ]
+}

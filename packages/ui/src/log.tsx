@@ -7,9 +7,11 @@ const decisionDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 export function DecisionLog() {
   const [query, setQuery] = useState(''),
     [rows, setRows] = useState([]),
-    [error, setError] = useState('')
+    [error, setError] = useState(''),
+    [loading, setLoading] = useState(true)
   useEffect(() => {
     const controller = new AbortController()
+    setLoading(true)
     fetch('/api/decisions?q=' + encodeURIComponent(query), {
       signal: controller.signal,
     })
@@ -17,15 +19,25 @@ export function DecisionLog() {
         if (!response.ok) throw Error('Unable to load decisions.')
         const result = await response.json()
         if (!controller.signal.aborted) {
+          setLoading(false)
           setRows(result)
           setError('')
         }
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(e.message)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+          setError(e.message)
+        }
       })
     return () => controller.abort()
   }, [query])
+  const byDay = new Map<string, typeof rows>()
+  for (const row of rows) {
+    const day = decisionDate.format(new Date(row.decided_at))
+    if (!byDay.has(day)) byDay.set(day, [])
+    byDay.get(day).push(row)
+  }
   return (
     <section className="decision-log">
       <header className="log-heading">
@@ -41,32 +53,42 @@ export function DecisionLog() {
           />
         </label>
       </header>
-      {error ? (
+      {loading ? (
+        <p role="status">Loading decisions…</p>
+      ) : error ? (
         <p role="alert">{error}</p>
       ) : rows.length ? (
-        <ul className="log-list">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <a
-                href={
-                  '/review/' + r.review_id + '?view=focus#item-' + r.item_id
-                }
-              >
-                <span className="log-outcome">
-                  <Icon name="check" />
-                </span>
-                <div className="log-entry">
-                  <strong>{r.question}</strong>
-                  <span>{String(r.answer)}</span>
-                </div>
-                <time dateTime={r.decided_at} title={r.decided_at}>
-                  {decisionDate.format(new Date(r.decided_at))}
-                </time>
-                <Icon name="chevron-right" size={15} />
-              </a>
-            </li>
-          ))}
-        </ul>
+        Array.from(byDay, ([day, entries]) => (
+          <section key={day}>
+            <h2 className="log-date">{day}</h2>
+            <ul className="log-list">
+              {entries.map((r) => (
+                <li key={r.id}>
+                  <a
+                    href={
+                      '/review/' + r.review_id + '?view=focus#item-' + r.item_id
+                    }
+                  >
+                    <span className="log-outcome">
+                      <Icon name="check" />
+                    </span>
+                    <div className="log-entry">
+                      <strong>{r.question}</strong>
+                      <span>{String(r.answer)}</span>
+                    </div>
+                    <time dateTime={r.decided_at} title={r.decided_at}>
+                      {new Date(r.decided_at).toLocaleTimeString(undefined, {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                    </time>
+                    <Icon name="chevron-right" size={15} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
       ) : (
         <div className="log-empty">
           <span className="log-empty-icon">

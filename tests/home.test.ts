@@ -23,6 +23,15 @@ test('workspace home links to real reviews and ending a review preserves the sav
     page.setDefaultTimeout(6000)
     await page.goto(server.origin)
     await page.getByRole('heading', { name: 'No open reviews yet' }).waitFor()
+    await page.locator('.home-emblem').evaluate(async (el) => {
+      const url =
+        getComputedStyle(el).backgroundImage.match(/^url\("(.*)"\)$/)?.[1]
+      if (!url || new URL(url).origin !== location.origin)
+        throw Error('Logo must load from the workspace origin')
+      const image = new Image()
+      image.src = url
+      await image.decode()
+    })
     await page.goto(
       server.origin + '/review/00000000-0000-4000-8000-000000000000',
     )
@@ -81,6 +90,37 @@ test('workspace home links to real reviews and ending a review preserves the sav
         'home width ' + width,
       )
     }
+    const filter = page.getByRole('searchbox', {
+      name: 'Filter reviews by title',
+    })
+    await filter.fill('nothing matches')
+    await page.getByRole('button', { name: 'Clear filters' }).click()
+    await page.getByRole('button', { name: 'Find a review' }).focus()
+    await page.keyboard.press('Control+k')
+    const finder = page.getByRole('dialog', { name: 'Find a review' })
+    await finder
+      .getByRole('textbox', { name: 'Search open reviews' })
+      .fill('storage')
+    const match = finder.getByRole('link', { name: /Choose a storage engine/ })
+    await match.waitFor()
+    await page.keyboard.press('ArrowDown')
+    assert(await match.evaluate((el) => el === document.activeElement))
+    await page.keyboard.press('Enter')
+    const map = page.getByRole('region', { name: 'Review overview' })
+    await map
+      .getByRole('button', {
+        name: /Next to review Where should we keep the data/,
+      })
+      .click()
+    await page.getByRole('radio', { name: /SQLite/ }).check()
+    await page.getByRole('button', { name: 'Overview', exact: true }).click()
+    await map.getByRole('button', { name: /Remaining/ }).click()
+    await map.getByText('Every item has been reviewed.').waitFor()
+    await map.getByRole('button', { name: 'All 1', exact: true }).click()
+    await map
+      .getByRole('button', { name: /Where should we keep the data/ })
+      .click()
+    assert(await page.getByRole('radio', { name: /SQLite/ }).isChecked())
     await page.getByRole('link', { name: 'Decision log' }).click()
     await page
       .getByRole('heading', { name: 'Decision log', level: 1 })

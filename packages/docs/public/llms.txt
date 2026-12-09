@@ -2,12 +2,20 @@
 
 > Janotate is a local-first review app. A coding agent opens a typed review over MCP, a developer annotates it in the browser, and the agent receives structured answers.
 
+## Choose the response before writing the payload
+
+- For a choice, use a decision. Put a shared comparison table on the item and attach a code example or diff to the option it explains.
+- For passage comments, use a proposal with stable section IDs. For stage approvals use a plan. For schema edits use DBML, and for graph variants or playback use a diagram.
+- For prioritization use ranking, range or scope_board. For change-by-change PR discussion use pr_review.
+- Read `janotate://agent/content` or run `janotate context content` for the four reusable blocks. Read `janotate://items/<kind>` or `janotate context <kind>` for the response format.
+- Start with the [mixed decision example](./examples/mixed-decision.json). Preview with `janotate review preview FILE --json`, resolve field warnings, then use `review_open` or `janotate review open FILE --json`. Keep the review ID to handle replies and collect the result.
+
 ## Set up a project
 
 Use Node.js 24.x with npm. Work from the project directory so the agent and browser use the same workspace.
 
 1. Run `node -v` to check the runtime. Run `npx --yes janotate --no-open` to start or find the project server. Give the developer the workspace URL printed by the command.
-2. Connect one MCP transport. For Streamable HTTP, copy the exact endpoint from **Connect your agent** on the workspace home page. The port is assigned locally. For a hosted workspace, put the operator-provided bearer token in the client's secret settings.
+2. Connect one MCP transport. For Streamable HTTP, run `janotate --no-open --json` and use the returned `mcp` URL. The port is assigned locally. For a hosted workspace, put the operator-provided bearer token in the client's secret settings.
 3. For stdio, configure the client to launch `npx` in the project directory with the arguments below. This is a common JSON client format. Use the equivalent server entry if your client uses a different configuration format.
 
 ```json
@@ -29,9 +37,22 @@ List the server's MCP tools and confirm that `review_open` is present. Read `jan
 
 When the developer is ready, open a review, share the returned URL, and keep its review ID. Use `review_wait` with `after_comment` starting at zero. Reply to anchored comments before advancing the cursor. On submission, read the answers, comments, and skipped items.
 
+## Author a review from a file
+
+Run `janotate review preview items.json --json` to validate the file and inspect its outline and warnings. Use `janotate review preview items.json --browser` to inspect the rendered review, then `janotate review open items.json --json` to open the working review. Share its returned URL. Use `janotate review close REVIEW_ID --json` to close an accidental review and preserve its history.
+
+Give related items the same `group`. Use a stable item `key` and link to proposal sections with `#ref-KEY/SECTION_ID`. Put the rationale in `context`, and use Markdown in proposal bodies, decision prompts and option trade-offs.
+
 ## Documentation
 
 - [Quick start](https://samishal1998.github.io/janotate/): Start the workspace and submit a first review.
 - [Agent workflow](https://samishal1998.github.io/janotate/agents/workflow/): Configure transports, discover resources, and resume a review.
 - [Open a review](https://samishal1998.github.io/janotate/reference/review_open/): Tool arguments and a working example.
 - [Wait for feedback](https://samishal1998.github.io/janotate/reference/review_wait/): Handle discussion and submission.
+
+For commit stack planning, use `git_history`. Read `janotate context git_history` for the snapshot shape and ordered operation contract.
+
+
+## Conversational reviews
+
+Set `guide` on the first item to start in Guide. Give each item a short Markdown introduction with the context and a direction the reviewer can explore. Reviewers can switch topics, send free-form messages, and open the underlying graph, proposal, or decision. Keep waiting with `review_wait`; respond to each question with `discussion_reply` on its item and parent comment. Guide displays the reply in that topic. Formal answers still come from the items.

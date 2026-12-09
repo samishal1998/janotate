@@ -1,0 +1,111 @@
+.proposal-reader-bar,
+.proposal-reader-bar > div {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.proposal-reader-bar {
+  background: var(--jacket);
+  color: var(--jacket-ink);
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.45rem;
+  justify-content: space-between;
+  font-size: 0.81rem;
+  font-weight: 600;
+}
+.proposal-reader-bar [data-slot='select-trigger'] {
+  color: var(--jacket-ink);
+  border-color: var(--jacket-line);
+  background: var(--jacket);
+}
+.proposal > .input-hint {
+  margin: 0.55rem 0.1rem;
+  color: var(--muted);
+}
+.proposal section.proposal-sheet {
+  padding: clamp(0.85rem, 2.4vw, 1.9rem) clamp(0.6rem, 2vw, 1.55rem);
+  border-bottom: 1px solid var(--line);
+  border-inline-start: 2px solid var(--stage-teal-bg);
+}
+.proposal .proposal-sheet:last-of-type {
+  border-bottom: 0;
+}
+.proposal .proposal-sheet h3 {
+  scroll-margin-block-start: 1rem;
+}
+.proposal .section-index {
+  display: inline-block;
+  margin-inline-end: 0.65rem;
+  color: var(--stage-teal);
+  font: 0.72rem/1.6 var(--workspace-mono);
+  vertical-align: middle;
+  border-bottom: 2px solid var(--stage-teal);
+}
+.proposal .proposal-sheet .prose-body {
+  max-width: 68ch;
+  line-height: 1.75;
+  margin-block: 0.6rem 0;
+}
+.proposal .section-discussion-link {
+  margin-top: 0.65rem;
+  color: var(--stage-violet);
+  background: var(--stage-violet-bg);
+}
+.plan-view .plan-map {
+  background: var(--plot-bg);
+  color: var(--plot-ink);
+  padding: clamp(0.8rem, 2vw, 1.3rem);
+  border-color: var(--plot-bg);
+}
+.plan-view .trunk > li {
+  --lane: var(--plot-blue);
+}
+.plan-view .trunk > li:nth-child(3n + 2) {
+  --lane: var(--plot-mint);
+}
+.plan-view .trunk > li:nth-child(3n) {
+  --lane: var(--plot-apricot);
+}
+.plan-view .plan-map .plan-stop {
+  border: 1px solid color-mix(in srgb, var(--lane) 44%, var(--plot-bg));
+  background: var(--plot-bg);
+  color: var(--plot-ink);
+  border-radius: 0.45rem;
+  gap: 0.5rem;
+}
+.plan-view .trunk > li > .plan-stop {
+  border-block-start: 3px solid var(--lane);
+  font-weight: 620;
+}
+.plan-view .plan-stop .station {
+  border-radius: 50%;
+  background: var(--lane);
+  color: var(--plot-bg);
+  min-width: 1.3rem;
+  line-height: 1.3rem;
+}
+.plan-view .plan-stop:is([aria-pressed='true'], :hover) {
+  background: color-mix(in srgb, var(--lane) 17%, var(--plot-bg));
+}
+.plan-view .stage-detail {
+  border: 0;
+  border-inline-start: 3px solid var(--stage-teal);
+  background: var(--paper);
+  border-radius: 0;
+  padding: 0.6rem 1rem;
+  margin-block-start: 1rem;
+}
+.plan-view .stage-detail h3 {
+  font: 500 clamp(1.45rem, 2.3vw, 2.1rem)/1.15 var(--desk-editorial);
+  letter-spacing: -0.03em;
+}
+.proposal-reader-bar button[data-slot] {
+  background: var(--jacket);
+  border-color: var(--jacket-line);
+  color: var(--jacket-ink);
+}
+.proposal-section-menu {
+  max-height: min(50dvh, 22rem);
+  overflow: auto;
+  max-width: min(23rem, 85vw);
+}

@@ -1,3 +1,4 @@
+import { DisclosureHeading } from './components/ui/disclosure-heading'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   prLineRange,
@@ -6,7 +7,7 @@ import {
   type PrReport,
 } from '../../core/src/pr-review'
 import { Button } from './components/ui/button'
-import { NativeSelect, NativeSelectOption } from './components/ui/native-select'
+import { Select, SelectOption } from './components/ui/select'
 import { Icon } from './components/icon'
 import { graph } from '../../core/src/catalog'
 import { AnnotationMode } from './annotation-tool'
@@ -30,8 +31,9 @@ function ChangeMap({
       return {
         horizontal: parsed.horizontal,
         nodes: parsed.nodes.map(([id, label]) => ({ id, label })),
-        edges: parsed.edges.map(([from, to], i) => ({
+        edges: parsed.edges.map(([from, to, caption], i) => ({
           id: 'connection-' + i,
+          caption,
           from,
           to,
         })),
@@ -41,12 +43,13 @@ function ChangeMap({
     }
   }, [diagram.source])
   return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        <Icon name="network" size={15} />
+    <details
+      className="review-disclosure"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <DisclosureHeading icon="network">
         {diagram.title ?? 'Change map'}
-        <Icon name="chevron-down" size={13} />
-      </summary>
+      </DisclosureHeading>
       {open &&
         (map ? (
           <div
@@ -101,21 +104,21 @@ function ReportPicker({
         {children}
       </div>
       {entries.length > 2 && (
-        <NativeSelect
+        <Select
           size="sm"
           aria-label={label}
           value=""
-          onChange={(e) => select(e.target.value)}
+          onValueChange={(value) => select(value)}
         >
-          <NativeSelectOption value="" disabled>
+          <SelectOption value="" disabled>
             Jump to…
-          </NativeSelectOption>
+          </SelectOption>
           {entries.map((e) => (
-            <NativeSelectOption key={e.id} value={e.id}>
+            <SelectOption key={e.id} value={e.id}>
               {e.title}
-            </NativeSelectOption>
+            </SelectOption>
           ))}
-        </NativeSelect>
+        </Select>
       )}
       {entries.length > 1 && (
         <div>
@@ -383,12 +386,8 @@ export default function PrReview({
             summary.scope?.length > 0 ||
             summary.unchanged?.length > 0 ||
             report.pr?.body) && (
-            <details>
-              <summary>
-                <Icon name="book" size={15} />
-                Change context
-                <Icon name="chevron-down" size={13} />
-              </summary>
+            <details className="review-disclosure">
+              <DisclosureHeading icon="book">Change context</DisclosureHeading>
               {summary.problem && (
                 <p>
                   <PrText path="pr:summary:problem" />
@@ -509,8 +508,16 @@ export default function PrReview({
                 {evidenceLink(o.hunkId)}
               </div>
             ))}
-            <details>
-              <summary>All evidence in this group</summary>
+            <details className="review-disclosure">
+              <DisclosureHeading
+                icon="layers"
+                detail={
+                  group.hunks.length +
+                  (group.hunks.length === 1 ? ' hunk' : ' hunks')
+                }
+              >
+                All evidence in this group
+              </DisclosureHeading>
               {group.hunks.map((h) => (
                 <div key={h.id}>
                   {evidenceLink(h.id)}
@@ -617,6 +624,7 @@ export default function PrReview({
           <div className="pr-files">
             {report.files.map((f) => (
               <details
+                className="review-disclosure"
                 key={f.id}
                 open={expandedFile === f.id}
                 onToggle={(event) => {
@@ -627,7 +635,9 @@ export default function PrReview({
                     )
                 }}
               >
-                <summary
+                <DisclosureHeading
+                  icon="code"
+                  detail={f.status + ' · ' + plural(f.hunkIds.length, 'hunk')}
                   data-pr-location={'pr:file:' + f.id}
                   data-annotation-target={open || undefined}
                   data-pr-current={
@@ -640,12 +650,8 @@ export default function PrReview({
                     }
                   }}
                 >
-                  <Icon name="chevron-down" size={14} />
-                  <strong>{f.path}</strong>{' '}
-                  <span>
-                    {f.status} · {plural(f.hunkIds.length, 'hunk')}
-                  </span>
-                </summary>
+                  {f.path}
+                </DisclosureHeading>
                 {expandedFile === f.id && (
                   <div className="pr-file-comment">
                     {discuss('pr:file:' + f.id, 'Discuss file')}
@@ -696,20 +702,16 @@ export default function PrReview({
       </div>
       <label className="pr-picker pr-verdict">
         <span>Your review</span>
-        <NativeSelect
+        <Select
           disabled={!open}
           value={values.verdict ?? ''}
-          onChange={(e) =>
-            change(e.target.value ? { verdict: e.target.value } : {})
-          }
+          onValueChange={(value) => change(value ? { verdict: value } : {})}
         >
-          <NativeSelectOption value="">Choose a verdict</NativeSelectOption>
-          <NativeSelectOption value="approve">Approve</NativeSelectOption>
-          <NativeSelectOption value="request_changes">
-            Request changes
-          </NativeSelectOption>
-          <NativeSelectOption value="comment">Comment only</NativeSelectOption>
-        </NativeSelect>
+          <SelectOption value="">Choose a verdict</SelectOption>
+          <SelectOption value="approve">Approve</SelectOption>
+          <SelectOption value="request_changes">Request changes</SelectOption>
+          <SelectOption value="comment">Comment only</SelectOption>
+        </Select>
       </label>
     </PrNarrative>
   )

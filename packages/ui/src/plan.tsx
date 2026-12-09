@@ -1,4 +1,4 @@
-import { NativeSelect, NativeSelectOption } from './components/ui/native-select'
+import { Select, SelectOption } from './components/ui/select'
 import React from 'react'
 import { flatten, states } from '../../core/src/catalog'
 import { Icon } from './components/icon'
@@ -85,21 +85,21 @@ export function Plan({
         <div className="stage-controls">
           <label>
             Status{' '}
-            <NativeSelect
+            <Select
               size="sm"
               disabled={!open}
               value={status(selected)}
-              onChange={(e) =>
+              onValueChange={(value) =>
                 change({
                   ...Object.fromEntries(nodes.map((n) => [n.id, status(n)])),
-                  [selected.id]: e.target.value,
+                  [selected.id]: value,
                 })
               }
             >
               {states.map((v) => (
-                <NativeSelectOption key={v}>{v}</NativeSelectOption>
+                <SelectOption key={v}>{v}</SelectOption>
               ))}
-            </NativeSelect>
+            </Select>
           </label>
           {open && (
             <button

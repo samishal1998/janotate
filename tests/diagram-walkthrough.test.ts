@@ -158,3 +158,67 @@ test('infrastructure walkthrough plays offline, keeps comment anchors and respec
     rmSync(data, { recursive: true })
   }
 })
+
+test('release rehearsal switches scenarios and stores a comment on the labeled timeout edge', async () => {
+  const payload = JSON.parse(
+    readFileSync(
+      'packages/docs/public/examples/release-rehearsal.json',
+      'utf8',
+    ),
+  )
+  const dir = mkdtempSync(join(tmpdir(), 'janotate-rehearsal-'))
+  const s = await start(dir, 0, true, resolve('dist'))
+  const client = new Client({ name: 'rehearsal', version: '1' })
+  const browser = await chromium.launch()
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL('/mcp', s.origin)),
+    )
+    const opened = await client.callTool({
+      name: 'review_open',
+      arguments: payload,
+    })
+    assert(!opened.isError)
+    const { url, review_id } = opened.structuredContent as any
+    const page = await browser.newPage()
+    await page.goto(url + '?view=focus#ref-traffic')
+    const item = page.locator('.kind-diagram:visible')
+    for (const variant of ['Error budget breached', 'Low traffic']) {
+      await item.getByRole('button', { name: variant, exact: true }).click()
+      await item.getByText('Step 1 of 4', { exact: true }).waitFor()
+      await item.getByRole('button', { name: 'Next walkthrough step' }).click()
+      await item.getByText('Check the evidence', { exact: true }).waitFor()
+    }
+    await item
+      .locator('.react-flow__edge-text')
+      .filter({ hasText: '15 min elapsed' })
+      .waitFor()
+    await item.getByRole('combobox', { name: /Connection/ }).click()
+    await page
+      .getByRole('option', {
+        name: 'hold → owner · 15 min elapsed',
+        exact: true,
+      })
+      .click()
+    await item
+      .getByRole('textbox')
+      .fill('Page the release owner at the deadline.')
+    await item.getByRole('button', { name: 'Add comment' }).click()
+    await item
+      .getByText('Page the release owner at the deadline.', { exact: true })
+      .waitFor()
+    const result = await client.callTool({
+      name: 'review_get',
+      arguments: { review_id },
+    })
+    assert.equal(
+      (result.structuredContent as any).review.comments[0].anchor.path,
+      'variant:quiet/edge:hold->owner',
+    )
+  } finally {
+    await client.close()
+    await browser.close()
+    s.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

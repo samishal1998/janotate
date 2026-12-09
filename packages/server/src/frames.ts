@@ -34,7 +34,7 @@ export async function frames(
         "style-src 'unsafe-inline' " + allow('styles'),
         'img-src ' + (allow('images') || "'none'"),
         "base-uri 'none'",
-        'frame-ancestors ' + appOrigin(),
+        'frame-ancestors ' + t.parentOrigin,
         'form-action ' + endpoint,
         'connect-src ' + endpoint,
       ].join('; ')
@@ -92,7 +92,7 @@ export async function frames(
     : 'http://' + bind + ':' + (server.address() as AddressInfo).port
   return {
     origin,
-    issue(review, item) {
+    issue(review, item, parentOrigin = appOrigin()) {
       const validate = new Ajv({
         removeAdditional: 'all',
         strict: false,
@@ -106,6 +106,7 @@ export async function frames(
         key: item.id,
         review,
         revision: item.revision,
+        parentOrigin,
         validate,
         expires: now + 3600000,
         used: false,

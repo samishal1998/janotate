@@ -1,3 +1,4 @@
+import { RadioGroup, RadioChoice } from './components/ui/choice'
 import React, {
   useEffect,
   useEffectEvent,
@@ -11,7 +12,7 @@ import { Input } from './components/ui/input'
 import { Icon } from './components/icon'
 import './voice-settings.css'
 
-type Model = 'kitten' | 'kokoro' | 'elevenlabs' | null
+type Model = 'phonon' | 'kitten' | 'kokoro' | 'elevenlabs' | null
 type Pack = {
   id: 'kitten' | 'kokoro'
   name: string
@@ -196,11 +197,8 @@ export function VoiceSettings() {
         data-picked={choice === model || undefined}
         data-unavailable={disabled || undefined}
       >
-        <input
-          type="radio"
-          name={id + '-choice'}
+        <RadioChoice
           value={model ?? 'off'}
-          checked={choice === model}
           disabled={disabled}
           aria-label={label}
           aria-describedby={
@@ -208,11 +206,6 @@ export function VoiceSettings() {
               .filter(Boolean)
               .join(' ') || undefined
           }
-          onChange={() => {
-            setError('')
-            setApiKey('')
-            setChoice(model)
-          }}
         />
         <span className="voice-settings-label">
           <strong>{label}</strong>
@@ -299,24 +292,41 @@ export function VoiceSettings() {
                   disabled={!!progress}
                 >
                   <legend className="sr-only">Project voice</legend>
-                  {option(null, 'Off')}
-                  {settings.packs.map((pack) =>
-                    option(
-                      pack.id,
-                      pack.name,
-                      pack.installed
-                        ? 'Installed'
-                        : `${(pack.downloadBytes / 1000000).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB model download`,
-                      !pack.installed && !settings.canInstall,
-                    ),
-                  )}
-                  {provider &&
-                    option(
-                      'elevenlabs',
-                      'ElevenLabs-compatible',
-                      'Send narrated passages to a speech provider.',
-                      !provider.canConfigure && !provider.configured,
+                  <RadioGroup
+                    className="voice-choices"
+                    aria-label="Project voice"
+                    disabled={!!progress}
+                    value={choice ?? 'off'}
+                    onValueChange={(value: string) => {
+                      setError('')
+                      setApiKey('')
+                      setChoice(value === 'off' ? null : (value as Model))
+                    }}
+                  >
+                    {option(null, 'Off')}
+                    {option(
+                      'phonon',
+                      'Phonon 40M English',
+                      'Use the Gradium speech server on this machine.',
                     )}
+                    {settings.packs.map((pack) =>
+                      option(
+                        pack.id,
+                        pack.name,
+                        pack.installed
+                          ? 'Installed'
+                          : `${(pack.downloadBytes / 1000000).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB model download`,
+                        !pack.installed && !settings.canInstall,
+                      ),
+                    )}
+                    {provider &&
+                      option(
+                        'elevenlabs',
+                        'ElevenLabs-compatible',
+                        'Send narrated passages to a speech provider.',
+                        !provider.canConfigure && !provider.configured,
+                      )}
+                  </RadioGroup>
                 </fieldset>
                 {editingProvider && (
                   <fieldset

@@ -20,6 +20,7 @@ await bundle.write({ dir: 'dist', entryFileNames: '[name].mjs', format: 'esm' })
 await bundle.close()
 cpSync('skills/janotate', 'dist/agent/janotate', { recursive: true })
 cpSync('packages/docs/src/content/docs/interfaces', 'dist/agent/interfaces', { recursive: true })
+cpSync('packages/docs/src/content/docs/reference/content.md', 'dist/agent/content.md')
 for (const pkg of ['ui', 'docs']) {
   rmSync('dist/' + pkg, { recursive: true, force: true })
   cpSync('packages/' + pkg + '/dist', 'dist/' + pkg, { recursive: true })

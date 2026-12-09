@@ -50,6 +50,8 @@ export function PassageMarks({
   selection,
   visitThread,
   strictContext = false,
+  fromOffset = 0,
+  toOffset = body.length,
 }) {
   const quoting = selection?.type === 'text'
   const annotations = roots.filter((c) => c.anchor.section_id === section)
@@ -66,11 +68,13 @@ export function PassageMarks({
     .filter((r) => r.at >= 0)
   const cuts = [
     ...new Set<number>([
-      0,
-      body.length,
+      fromOffset,
+      toOffset,
       ...ranges.flatMap(({ at, c }) => [at, at + c.anchor.exact.length]),
     ]),
-  ].sort((a, b) => a - b)
+  ]
+    .filter((n) => n >= fromOffset && n <= toOffset)
+    .sort((a, b) => a - b)
   return cuts.slice(0, -1).map((from, n) => {
     const to = cuts[n + 1],
       text = body.slice(from, to)

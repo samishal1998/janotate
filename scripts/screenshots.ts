@@ -151,6 +151,15 @@ try {
   await connection.getByRole('textbox', { name: 'MCP endpoint' }).waitFor()
   await photograph('workspace-home', page.locator('.home'))
   await photograph('connect-agent', connection)
+  const atlas = await call(
+    'review_open',
+    JSON.parse(
+      readFileSync('packages/docs/public/examples/guided-stacks.json', 'utf8'),
+    ),
+  )
+  await page.goto(atlas.url + '?view=overview')
+  await page.getByRole('region', { name: 'Review overview' }).waitFor()
+  await photograph('review-overview', page.locator('main#review'))
   await page.setViewportSize({ width: 1440, height: 1000 })
   for (const file of readdirSync(join(docs, 'interfaces'))
     .filter((f) => f.endsWith('.md'))
@@ -177,13 +186,18 @@ try {
     const { review_id } = await open(args)
     let subject = card
     switch (kind) {
+      case 'git_history':
+        subject = card.locator('.git-history')
+        break
       case 'claim':
         for (const [i, verdict] of [
           'verified',
           'verified',
           'research',
-        ].entries())
-          await card.getByRole('combobox').nth(i).selectOption(verdict)
+        ].entries()) {
+          await card.getByRole('combobox').nth(i).click()
+          await page.getByRole('option', { name: verdict, exact: true }).click()
+        }
         break
       case 'code': {
         const editor = card.locator('.cm-content')
@@ -194,7 +208,8 @@ try {
       }
       case 'dbml': {
         await fitGraph()
-        await card.getByLabel('Inspect table').selectOption({ label: 'notes' })
+        await card.getByLabel('Inspect table').click()
+        await page.getByRole('option', { name: 'notes', exact: true }).click()
         await photograph(kind, card.locator('.schema-workbench'))
         await button('Edit DBML').click()
         const source = args.items[0].source_text
@@ -257,9 +272,8 @@ try {
         break
       case 'plan':
         await button(/Replay a lost receipt/).click()
-        await card
-          .getByRole('combobox', { name: /Status/ })
-          .selectOption('revise')
+        await card.getByRole('combobox', { name: /Status/ }).click()
+        await page.getByRole('option', { name: 'revise', exact: true }).click()
         break
       case 'pr_review': {
         await button(/^Findings/).click()
@@ -331,7 +345,10 @@ try {
         await button('Move Inspect simultaneous edits up').click()
         break
       case 'scope_board':
-        await card.getByLabel('Overnight alerts').selectOption('in scope')
+        await card.getByLabel('Overnight alerts').click()
+        await page
+          .getByRole('option', { name: 'in scope', exact: true })
+          .click()
         break
       default:
         throw Error('Choose a representative state for ' + kind)

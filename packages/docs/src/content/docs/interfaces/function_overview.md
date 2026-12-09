@@ -33,3 +33,5 @@ Expand a named code block to read it with syntax highlighting. Choose **Comment 
   }
 }
 ```
+
+On a block, supply `baseline` alongside `code` for Today and Proposed panes. They stack on narrow screens. A custom language such as `"language":"pml"` can supply a case-sensitive `keywords` array of identifiers to highlight.

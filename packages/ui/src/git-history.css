@@ -1,0 +1,309 @@
+.git-history {
+  display: grid;
+  min-width: 0;
+  gap: 0.6rem;
+}
+.git-history p,
+.git-history ol {
+  margin: 0;
+}
+.git-history p,
+.git-history small,
+.git-history [role='status'],
+.git-log {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.git-history [role='status']:empty {
+  display: none;
+}
+.git-modes,
+.git-queue {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+.git-modes {
+  padding: 2px;
+  width: fit-content;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+}
+.git-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--paper);
+}
+.git-tree {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+}
+.git-tree > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.git-tree-row {
+  height: 48px;
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  padding-right: 0.6rem;
+}
+.git-commit,
+.git-tip {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.25rem;
+}
+.git-tip,
+.git-tree-row code,
+.git-inspector code {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.git-history [draggable='true'] {
+  cursor: grab;
+}
+.git-history [data-over='true'],
+.git-commit[aria-pressed='true'] {
+  outline: 2px solid var(--stage-blue);
+  border-radius: 0.3rem;
+}
+.git-ref {
+  color: var(--stage-violet);
+}
+.git-inspector {
+  border-left: 3px solid var(--stage-violet);
+  padding: 0.45rem 0.8rem;
+  font-size: 0.85rem;
+}
+.git-inspector ol,
+.git-log {
+  padding-left: 1.3rem;
+}
+.git-queue {
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.git-workbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.git-commit {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  line-height: 1.15;
+  min-width: 9rem;
+  text-align: left;
+  border-radius: 0.38rem;
+  padding: 0.28rem 0.5rem;
+}
+.git-commit-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.git-head-badge {
+  font-size: 0.64rem;
+  line-height: 1.2;
+  font-weight: 650;
+  color: var(--stage-violet);
+  background: var(--stage-violet-bg);
+  border-radius: 0.25rem;
+  padding: 1px 5px;
+}
+.git-tree-row[data-head] {
+  background: var(--stage-violet-bg);
+}
+.git-tree-row .git-ref {
+  margin-left: 0.35rem;
+  border: 1px solid color-mix(in srgb, var(--stage-violet) 38%, var(--line));
+  background: var(--paper);
+  color: var(--stage-violet);
+  border-radius: 1rem;
+}
+.git-ref-prefix {
+  font-size: 0.67rem;
+  font-weight: 450;
+}
+.git-ref[aria-pressed='true'],
+.git-history[data-drag-kind='branch'] .git-ref[data-over='true'] {
+  outline: 2px solid var(--stage-violet);
+}
+.git-commit:hover,
+.git-commit:focus-visible {
+  background: var(--stage-blue-bg);
+}
+.git-intent {
+  padding: 0.4rem 0.65rem;
+  border-left: 3px solid var(--stage-blue);
+  background: var(--stage-blue-bg);
+  border-radius: 0.2rem;
+}
+.git-intent[data-scope='branch'] {
+  border-color: var(--stage-violet);
+  background: var(--stage-violet-bg);
+}
+.git-history[data-drag-kind='commit'] .git-tree-row[data-over='true'] {
+  outline: 0;
+  box-shadow: inset 0 -2px var(--stage-blue);
+}
+.git-history[data-drag-kind] .git-intent {
+  position: fixed;
+  inset: auto 1rem 1rem;
+  z-index: 40;
+  width: fit-content;
+  max-width: calc(100vw - 2rem);
+  margin-inline: auto;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+}
+.git-tree-row {
+  border-block-end: 1px solid var(--line);
+}
+.git-tree-row:last-child {
+  border-block-end: 0;
+}
+.git-tree-row[data-head] {
+  background: color-mix(in srgb, var(--lane) 5%, var(--paper));
+}
+.git-tree-row .git-ref {
+  color: var(--lane);
+  border-color: color-mix(in srgb, var(--lane) 38%, var(--line));
+  border-radius: 0.35rem;
+}
+.git-subject {
+  font-weight: 620;
+  font-size: 0.88rem;
+}
+.git-tree-row .git-head-badge {
+  color: var(--lane);
+  background: transparent;
+  padding: 0;
+}
+.git-commit-meta {
+  gap: 0.4rem;
+}
+.git-commit-meta code {
+  font-variant-numeric: tabular-nums;
+}
+
+.git-scroll {
+  background: var(--plot-bg);
+  color: var(--plot-ink);
+  border-color: var(--plot-bg);
+}
+.git-tree {
+  isolation: isolate;
+}
+.git-tree-row {
+  border-color: color-mix(in srgb, var(--plot-base) 16%, var(--plot-bg));
+}
+.git-tree-row[data-head] {
+  background: color-mix(in srgb, var(--lane) 7%, var(--plot-bg));
+}
+.git-tree-row .git-commit {
+  color: var(--plot-ink);
+}
+.git-tree-row :is(code, small, .git-tip) {
+  color: var(--plot-base);
+}
+.git-tree-row :is(.git-ref, [data-slot='button']) {
+  background: var(--plot-bg);
+  color: var(--lane);
+  border-color: color-mix(in srgb, var(--lane) 50%, var(--plot-bg));
+}
+.git-tree-row
+  :is(button:hover, button:focus-visible, button[aria-pressed='true']) {
+  color: var(--plot-ink);
+  background: color-mix(in srgb, var(--lane) 22%, var(--plot-bg));
+}
+.git-tree-row button:focus-visible {
+  outline: 2px solid var(--plot-apricot);
+  outline-offset: 1px;
+}
+.git-tree[data-canvas='branches'] {
+  width: 100%;
+}
+.git-tree[data-canvas='branches'] .git-tree-row {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  align-content: start;
+  flex-wrap: wrap;
+  width: 152px;
+  height: auto;
+  gap: 3px;
+  padding: 4px;
+  border: 0;
+  background: var(--plot-bg);
+}
+.git-tree[data-canvas='branches'] .git-ref {
+  margin: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  word-break: break-word;
+  white-space: normal;
+  text-align: start;
+}
+.git-tree[data-canvas='branches'] .git-ref-prefix {
+  display: none;
+}
+.git-tree[data-canvas='branches'] .git-tree-row small {
+  width: 100%;
+  line-height: 1.2;
+}
+.git-tree[data-canvas='branches'] .git-tree-row:has([aria-pressed='true']) {
+  border-radius: 0.35rem;
+  box-shadow: 0 0 0 1px var(--lane);
+}
+.git-tree[data-canvas='branches'] .git-tree-row {
+  width: 170px;
+  padding: 4px 6px;
+  gap: 2px 6px;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--lane) 7%, var(--plot-bg));
+  border: 1px solid color-mix(in srgb, var(--lane) 37%, var(--plot-bg));
+}
+.git-tree[data-canvas='branches'] .git-ref {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font: 600 0.79rem/1.35 var(--jn-font-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  text-align: left;
+}
+.git-tree[data-canvas='branches'] .git-ref svg {
+  margin-inline-end: 4px;
+  vertical-align: -2px;
+}
+.git-tree[data-canvas='branches'] .git-tree-row small {
+  width: auto;
+  order: 1;
+  align-self: center;
+}
+.git-tree[data-canvas='branches'] .git-tree-row [aria-label^='Stack onto'] {
+  order: 2;
+  margin-left: auto;
+}

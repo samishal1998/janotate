@@ -97,3 +97,11 @@
     }
   }
 }
+
+.graph-surface[data-large-flow]:not(:fullscreen) .graph-viewport {
+  height: clamp(24rem, 62vh, 39rem);
+}
+.graph-surface[data-large-flow] .react-flow__edge-text {
+  font: 600 12px/1.3 var(--jn-font-body);
+  fill: var(--ink);
+}

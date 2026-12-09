@@ -1,0 +1,497 @@
+/* Guide uses the same item model and project palette as the full editor. */
+.canvas .guided-conversation {
+  max-width: 76rem;
+  justify-items: stretch;
+  gap: 1rem;
+}
+.guide-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(13rem, 1fr);
+  align-items: start;
+  gap: clamp(1rem, 2vw, 2rem);
+}
+.guide-dialogue,
+.guide-material {
+  min-width: 0;
+}
+.guide-dialogue {
+  display: grid;
+  gap: 1.25rem;
+}
+.guide-dialogue .guide-opening {
+  align-items: start;
+  gap: 0.7rem;
+}
+.guide-avatar,
+.material-heading svg,
+.item-outline .outline-kind {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+}
+.guide-avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: var(--stage-violet-bg);
+  color: var(--stage-violet);
+}
+.guide-speaker {
+  display: block;
+  margin-bottom: 0.3rem;
+  font: 600 0.8rem/1.35 var(--jn-font-body);
+  color: var(--muted);
+}
+.guide-opening .rich-text {
+  min-width: 0;
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+}
+.guide-dialogue form {
+  background: var(--paper);
+  border: 1px solid var(--control);
+  border-radius: 0.7rem;
+  padding: 0.5rem;
+  gap: 0.25rem;
+}
+.guide-dialogue form:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.guide-dialogue form textarea[data-slot] {
+  border: 0;
+  box-shadow: none;
+  outline: 0;
+  background: transparent;
+  resize: vertical;
+  min-height: 4rem;
+  padding: 0.45rem;
+}
+.guide-message {
+  max-width: 90%;
+  justify-self: start;
+  overflow-wrap: anywhere;
+}
+.guide-message[data-author='user'] {
+  justify-self: end;
+  background: var(--tint);
+  border: 0;
+  border-radius: 0.65rem;
+  padding: 0.6rem 0.85rem;
+}
+.guide-material {
+  padding: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  display: grid;
+  gap: 0.8rem;
+  justify-items: start;
+}
+.material-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.material-heading span::first-letter {
+  text-transform: uppercase;
+}
+.guide-material h3 {
+  margin: 0;
+  font: 650 1.1rem/1.35 var(--jn-font-display);
+  overflow-wrap: anywhere;
+}
+.material-tree,
+.material-index {
+  max-width: 100%;
+  width: 100%;
+  max-height: 14rem;
+  overflow: auto;
+  font-size: 0.82rem;
+}
+.material-tree code {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.material-tree ul {
+  list-style: none;
+  padding-inline-start: 0.85rem;
+  margin: 0.25rem 0 0 0.25rem;
+  border-inline-start: 1px solid var(--control);
+}
+.material-tree li {
+  position: relative;
+  padding: 0.12rem 0;
+}
+.material-tree li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -0.85rem;
+  top: 0.85rem;
+  width: 0.6rem;
+  border-top: 1px solid var(--control);
+}
+.material-tree li div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.material-tree li svg {
+  align-self: center;
+  color: var(--stage-teal);
+}
+.material-tree small {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.material-index {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.rail .item-outline a {
+  align-items: center;
+  gap: 0.4rem;
+}
+.rail .item-outline a .outline-kind {
+  background: var(--tint);
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 0.35rem;
+}
+.rail .item-outline a .outline-title {
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.outline-result {
+  margin-inline-start: auto;
+}
+.home-hero p strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 980px) {
+  .guide-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guide-material {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .guide-material h3,
+  .guide-material .material-heading {
+    grid-column: 1;
+  }
+  .guide-material button {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .guide-material .material-tree,
+  .guide-material .material-index {
+    grid-column: 1/-1;
+    grid-row: 3;
+  }
+}
+@media (max-width: 420px) {
+  .guide-material {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guide-material button {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .guide-material .material-tree,
+  .guide-material .material-index {
+    max-height: 8rem;
+  }
+}
+.review-title-line {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.review-title-line h1 {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+@media (min-width: 701px) {
+  #root:has(> .rail[data-hidden='true']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rail[data-hidden='true'] {
+    display: none;
+  }
+}
+.review-item .item-grid[data-discussion='false'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.item-grid .discussion[hidden] {
+  display: none;
+}
+.item-meta .discussion-toggle {
+  margin-inline-start: auto;
+}
+.material-tree small {
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .guide-material button {
+    grid-row: 3;
+  }
+  .guide-material .material-tree,
+  .guide-material .material-index {
+    grid-row: 4;
+  }
+}
+
+.review-studio {
+  container: studio / inline-size;
+  background: var(--paper);
+  border: 1px solid var(--control);
+  border-radius: 0.85rem;
+  margin-block: 0.9rem 2rem;
+  min-width: 0;
+}
+.studio-deskbar,
+.studio-topic,
+.studio-artifact-bar,
+.studio-conversation-bar,
+.studio-artifact-bar > span,
+.studio-conversation-bar > span {
+  display: flex;
+  align-items: center;
+}
+.studio-deskbar {
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.studio-topic {
+  gap: 0.7rem;
+  flex: 1;
+  min-width: 0;
+}
+.studio-topic > div {
+  display: grid;
+  min-width: 0;
+}
+.studio-topic small {
+  font-size: 0.73rem;
+  font-weight: 560;
+  color: var(--muted);
+}
+.studio-topic small span {
+  padding-inline: 0.25rem;
+  color: var(--control);
+}
+.studio-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 0.6rem;
+  color: var(--stage-violet);
+  background: var(--stage-violet-bg);
+}
+.studio-topic [data-slot='select-trigger'] {
+  max-width: 100%;
+  width: fit-content;
+  min-height: 1.65rem;
+  height: auto;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  font: 650 clamp(0.96rem, 2cqw, 1.25rem)/1.3 var(--jn-font-body);
+  letter-spacing: -0.025em;
+  text-align: start;
+}
+.studio-topic [data-slot='select-trigger'] > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(15rem, 26%, 21rem);
+  align-items: start;
+}
+.studio-columns > * {
+  min-width: 0;
+}
+.studio-artifact {
+  padding: 0 0.85rem 0.85rem;
+}
+.studio-artifact-bar,
+.studio-conversation-bar {
+  min-height: 2.85rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 630;
+  font-size: 0.8rem;
+}
+.studio-artifact-bar > span,
+.studio-conversation-bar > span {
+  gap: 0.4rem;
+}
+.studio-artifact-bar > span svg {
+  color: var(--accent);
+}
+.review-studio .item-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.review-studio .review-item {
+  margin: 0;
+}
+.review-studio .question-card {
+  box-shadow: none;
+}
+.studio-columns > div:has(> .guided-conversation) {
+  position: sticky;
+  top: 0.75rem;
+  border-inline-start: 1px solid var(--line);
+}
+.review-studio .guided-conversation {
+  background: var(--tint);
+  margin: 0;
+  gap: 0;
+  border-radius: 0 0 0.85rem 0;
+}
+.studio-conversation-bar {
+  padding-inline: 0.85rem;
+  border-bottom: 1px solid var(--line);
+}
+.studio-conversation-bar > span:last-child {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.review-studio .guide-dialogue {
+  padding: 0.85rem;
+  gap: 0.9rem;
+  max-height: calc(100dvh - 5rem);
+  overflow: auto;
+  align-content: start;
+}
+.review-studio .guide-opening {
+  display: grid;
+  grid-template-columns: auto 1fr;
+}
+.review-studio .guide-opening .rich-text {
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.review-studio .guide-avatar {
+  width: 1.65rem;
+  height: 1.65rem;
+}
+.review-studio .guide-message {
+  font-size: 0.875rem;
+}
+.review-studio .guide-message[data-author='user'] {
+  background: var(--paper);
+}
+.review-studio .guide-dialogue form {
+  position: sticky;
+  bottom: 0;
+}
+.studio-pane-switch {
+  display: none;
+}
+@container studio (max-width: 49rem) {
+  .studio-columns {
+    display: block;
+  }
+  .studio-pane-switch {
+    display: block;
+  }
+  .review-studio[data-pane='discussion'] .studio-artifact,
+  .review-studio[data-pane='artifact']
+    .studio-columns
+    > div:has(> .guided-conversation) {
+    display: none;
+  }
+  .studio-columns > div:has(> .guided-conversation) {
+    position: static;
+    border: 0;
+  }
+  .review-studio .guided-conversation {
+    border-radius: 0 0 0.85rem 0.85rem;
+  }
+  .review-studio .guide-dialogue {
+    max-height: none;
+  }
+}
+@container studio (max-width: 32rem) {
+  .studio-deskbar {
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    padding: 0.7rem;
+  }
+  .studio-pane-switch {
+    order: 1;
+    width: 100%;
+  }
+  .studio-artifact {
+    padding-inline: 0.5rem;
+  }
+}
+@container studio (min-width: 49.001rem) {
+  .studio-columns {
+    grid-template-columns: minmax(0, 1fr) 0.55rem minmax(
+        14rem,
+        var(--conversation-width)
+      );
+  }
+  .studio-columns > div:has(> .guided-conversation) {
+    border: 0;
+  }
+}
+.studio-divider {
+  position: relative;
+  align-self: stretch;
+  cursor: col-resize;
+  touch-action: none;
+  border-inline: 1px solid var(--line);
+}
+.studio-divider::after {
+  content: '';
+  position: sticky;
+  top: 45vh;
+  display: block;
+  margin: 4rem auto 0;
+  width: 2px;
+  height: 2.5rem;
+  background: var(--control);
+  border-radius: 1rem;
+}
+.studio-divider:is(:hover, :focus-visible, :active) {
+  background: var(--stage-violet-bg);
+}
+.studio-divider:is(:hover, :focus-visible, :active)::after {
+  background: var(--stage-violet);
+}
+@container studio (max-width:49rem) {
+  .studio-divider {
+    display: none;
+  }
+}
+@container studio (max-width: 32rem) {
+  .studio-topic [data-slot='select-trigger'] > span {
+    white-space: normal;
+  }
+  .studio-conversation-bar {
+    display: none;
+  }
+}

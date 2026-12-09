@@ -1,12 +1,15 @@
-import { NativeSelect, NativeSelectOption } from './components/ui/native-select'
+import { Select, SelectOption } from './components/ui/select'
 import React, { useLayoutEffect, useState } from 'react'
 
 export function Appearance() {
   const [mode, setMode] = useState(() => {
+    const requested = new URLSearchParams(location.search).get('appearance')
+    if (requested === 'dark' || requested === 'light' || requested === 'system')
+      return requested
     try {
-      return localStorage.getItem('janotate.appearance') || 'system'
+      return localStorage.getItem('janotate.appearance') || 'dark'
     } catch {
-      return 'system'
+      return 'dark'
     }
   })
   useLayoutEffect(() => {
@@ -16,6 +19,11 @@ export function Appearance() {
         mode === 'system' ? (system.matches ? 'dark' : 'light') : mode
     }
     apply()
+    const url = new URL(location.href)
+    if (url.searchParams.get('appearance') === mode) {
+      url.searchParams.delete('appearance')
+      history.replaceState(history.state, '', url)
+    }
     system.addEventListener('change', apply)
     try {
       localStorage.setItem('janotate.appearance', mode)
@@ -25,16 +33,16 @@ export function Appearance() {
   return (
     <label className="appearance">
       <span className="appearance-caption">Appearance</span>
-      <NativeSelect
+      <Select
         size="sm"
         aria-label="Appearance"
         value={mode}
-        onChange={(e) => setMode(e.target.value)}
+        onValueChange={(value) => setMode(value)}
       >
-        <NativeSelectOption value="system">System</NativeSelectOption>
-        <NativeSelectOption value="light">Light</NativeSelectOption>
-        <NativeSelectOption value="dark">Dark</NativeSelectOption>
-      </NativeSelect>
+        <SelectOption value="system">System</SelectOption>
+        <SelectOption value="light">Light</SelectOption>
+        <SelectOption value="dark">Dark</SelectOption>
+      </Select>
     </label>
   )
 }

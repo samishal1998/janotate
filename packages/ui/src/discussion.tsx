@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Card, CardHeader, CardTitle, CardContent } from './components/ui/card'
-import { Button } from './components/ui/button'
-import { Textarea } from './components/ui/textarea'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupTextarea,
+  InputGroupButton,
+} from './components/ui/input-group'
 import { Icon } from './components/icon'
 import { flatten, graph } from '../../core/src/catalog'
 import { prLocation } from '../../core/src/pr-review'
@@ -88,6 +92,7 @@ function anchorKey(a) {
 }
 
 export function Discussion({
+  visible,
   item,
   anchor,
   setAnchor,
@@ -162,7 +167,7 @@ export function Discussion({
     )
   }
   return (
-    <Card className="discussion">
+    <Card className="discussion" hidden={!visible} id={'discussion-' + item.id}>
       <CardHeader>
         <CardTitle>
           <h3>
@@ -323,8 +328,8 @@ export function Discussion({
                 Reply in the original thread to discuss this earlier version.
               </p>
             )}
-            <div className="comment-input">
-              <Textarea
+            <InputGroup className="comment-input">
+              <InputGroupTextarea
                 id={'comment-' + item.id}
                 aria-label={
                   'Comment on ' + (anchor.exact ?? anchor.path ?? 'item')
@@ -339,17 +344,17 @@ export function Discussion({
                   }
                 }}
               />
-              <div className="composer-actions">
+              <InputGroupAddon align="block-end" className="composer-actions">
                 {parent && (
-                  <Button
+                  <InputGroupButton
                     variant="ghost"
                     size="sm"
                     onClick={() => setReply(null)}
                   >
                     Cancel reply
-                  </Button>
+                  </InputGroupButton>
                 )}
-                <Button
+                <InputGroupButton
                   size="sm"
                   variant={canSend ? 'default' : 'secondary'}
                   disabled={!canSend}
@@ -357,9 +362,9 @@ export function Discussion({
                 >
                   {parent ? 'Send reply' : 'Add comment'}{' '}
                   <Icon name="arrow" size={13} />
-                </Button>
-              </div>
-            </div>
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
           </div>
         )}
       </CardContent>

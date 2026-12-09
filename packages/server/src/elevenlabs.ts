@@ -1,3 +1,9 @@
+import {
+  phononEndpoint,
+  phononModel,
+  phononReady,
+  phononSetup,
+} from './phonon.ts'
 import { z } from 'zod'
 import { VoiceServiceError, validateSpeechText } from './voice-service.ts'
 
@@ -57,7 +63,7 @@ export function createElevenLabsService() {
   const lifetime = new AbortController()
   let active = 0
   async function synthesize(
-    config: ElevenLabsConfig,
+    config: ElevenLabsConfig | 'phonon',
     text: string,
     client: AbortSignal,
   ) {
@@ -86,13 +92,18 @@ export function createElevenLabsService() {
     }
     signal.addEventListener('abort', finish, { once: true })
     try {
-      const url = new URL(
-        config.endpoint +
-          '/text-to-speech/' +
-          encodeURIComponent(config.voiceId) +
-          '/stream',
-      )
-      url.searchParams.set('output_format', 'mp3_44100_128')
+      const phonon = config === 'phonon'
+      if (phonon && !(await phononReady(signal)))
+        throw new VoiceServiceError('unavailable', phononSetup)
+      const url = phonon
+        ? new URL(phononEndpoint() + '/audio/speech')
+        : new URL(
+            config.endpoint +
+              '/text-to-speech/' +
+              encodeURIComponent(config.voiceId) +
+              '/stream',
+          )
+      if (!phonon) url.searchParams.set('output_format', 'mp3_44100_128')
       const response = await fetch(url, {
         method: 'POST',
         redirect: 'error',
@@ -100,9 +111,18 @@ export function createElevenLabsService() {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'audio/mpeg',
-          ...(config.apiKey && { 'xi-api-key': config.apiKey }),
+          ...(!phonon && config.apiKey && { 'xi-api-key': config.apiKey }),
         },
-        body: JSON.stringify({ text, model_id: config.modelId }),
+        body: JSON.stringify(
+          phonon
+            ? {
+                input: text,
+                model: phononModel,
+                voice: 'default',
+                response_format: 'mp3',
+              }
+            : { text, model_id: config.modelId },
+        ),
       })
       if (!response.ok) {
         const status = response.status

@@ -1,5 +1,6 @@
 import React from 'react'
 const paths = {
+  sidebar: 'M3 4h18v16H3z M9 4v16',
   more: 'M5 12h.01 M12 12h.01 M19 12h.01',
   home: 'm3 10 9-7 9 7 M5 9v11h14V9 M10 20v-6h4v6',
   speaker: 'M4 9h4l5-4v14l-5-4H4z M16 9a5 5 0 0 1 0 6 M19 6a9 9 0 0 1 0 12',
@@ -55,6 +56,7 @@ export function Icon({
 
 export function itemIcon(kind: string): keyof typeof paths {
   const icons: Record<string, keyof typeof paths> = {
+    git_history: 'network',
     pr_review: 'code',
     lottie: 'play',
     diagram: 'network',

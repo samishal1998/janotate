@@ -99,3 +99,68 @@ test('hosted reviewer confirms once and agent skips a duplicate using the decisi
     rmSync(data, { recursive: true })
   }
 })
+
+test('localhost navigation redirects to the local workspace origin', async () => {
+  const data = mkdtempSync(join(tmpdir(), 'janotate-localhost-'))
+  const s = await start(data, 0, true, resolve('dist'))
+  const alias = s.origin.replace('127.0.0.1', 'localhost')
+  try {
+    for (const path of [
+      '/',
+      '/review/example?view=focus',
+      '/docs/',
+      '/decisions',
+    ]) {
+      const response = await fetch(alias + path, { redirect: 'manual' })
+      assert.equal(response.status, 307)
+      assert.equal(response.headers.get('location'), s.origin + path)
+    }
+    for (const [path, options] of [
+      ['/mcp', { method: 'POST', headers: { Origin: 'null' } }],
+      ['/api/reviews', { headers: { Origin: 'http://localhost:65534' } }],
+      ['/', { headers: { Origin: 'https://untrusted.invalid' } }],
+    ] as const) {
+      assert.equal((await fetch(alias + path, options)).status, 403)
+    }
+  } finally {
+    s.close()
+    rmSync(data, { recursive: true, force: true })
+  }
+})
+
+test('local forwards accept loopback authorities and require the matching browser origin', async () => {
+  const data = mkdtempSync(join(tmpdir(), 'janotate-forward-'))
+  const s = await start(data, 0, true, resolve('dist'))
+  const status = (host: string, origin?: string) =>
+    new Promise<number>((ok, fail) => {
+      httpGet(
+        s.origin + '/health',
+        { headers: { host, ...(origin && { origin }) } },
+        (r) => {
+          r.resume()
+          ok(r.statusCode)
+        },
+      ).on('error', fail)
+    })
+  try {
+    for (const host of [
+      '127.0.0.1:65246',
+      'localhost:32001',
+      '[::1]:65535',
+      '127.0.0.1',
+    ]) {
+      assert.equal(await status(host, 'http://' + host), 200)
+      assert.equal(await status(host, 'http://127.0.0.1:11111'), 403)
+    }
+    for (const host of [
+      '127.0.0.1:65536',
+      'localhost.example:9000',
+      'example.test:65246',
+    ]) {
+      assert.equal(await status(host), 403)
+    }
+  } finally {
+    s.close()
+    rmSync(data, { recursive: true, force: true })
+  }
+})

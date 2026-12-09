@@ -34,3 +34,7 @@ Example MCP tool call.
   }
 }
 ```
+
+Add Markdown `prompt` text under the title to explain the choice. Every option's `tradeoffs` can include its own lists, links and fenced code or diff.
+
+Use [content blocks](../../reference/content/) to combine formatted prose, tables, snippets and diffs in a single review item.

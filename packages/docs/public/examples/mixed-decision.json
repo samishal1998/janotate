@@ -1,0 +1,15 @@
+{
+  "title": "Choose the retry contract",
+  "items": [{
+    "kind": "decision", "key": "retry", "title": "What should a retry return?",
+    "prompt": "A payment was recorded but the client timed out. Choose what happens on the next request.",
+    "content": [
+      {"type": "markdown", "text": "### Delivery guarantees\n\n- Preserve the original receipt.\n- Avoid charging the customer twice."},
+      {"type": "table", "columns": ["Strategy", "Second charge", "Lookup"], "rows": [["Replay receipt", "Never", "Required"], ["Send again", "Possible", "None"]]}
+    ],
+    "options": [
+      {"id":"replay","label":"Replay the receipt","recommended":true,"tradeoffs":"Requires a receipt lookup.","content":[{"type":"diff","patch":"- return charge(request)\n+ return receipts.get(request.id)"}]},
+      {"id":"send","label":"Send again","content":[{"type":"markdown","text":"Simpler to implement. **Duplicate charges are possible.**"},{"type":"code","language":"typescript","code":"return charge(request)"}]}
+    ]
+  }]
+}

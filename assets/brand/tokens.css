@@ -14,6 +14,8 @@
   --jn-success: #17B887;
   --jn-gradient-brand: var(--janotate-brand-gradient);
   --jn-gradient-glow: linear-gradient(90deg, #2563FF 0%, #22D3EE 48%, #8B5CF6 100%);
+  /* Lift the navy artwork to muted blue on dark surfaces, preserving its alpha. */
+  --jn-dark-logo-filter: brightness(0) saturate(100%) invert(82%) sepia(14%) saturate(530%) hue-rotate(176deg);
   --jn-font-display: 'Inter Display', Inter, system-ui, sans-serif;
   --jn-font-body: Inter, system-ui, sans-serif;
   --jn-radius-card: 18px;

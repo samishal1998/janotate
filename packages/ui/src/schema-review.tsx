@@ -1,4 +1,4 @@
-import { NativeSelect, NativeSelectOption } from './components/ui/native-select'
+import { Select, SelectOption } from './components/ui/select'
 import React, { useMemo, useState } from 'react'
 import GraphCanvas from './graph-canvas'
 import CodeEditor from './code-editor'
@@ -244,20 +244,21 @@ export default function SchemaReview({
             label="Database relationship diagram"
           />
           <div className="table-inspector">
-            <div className="inspector-head" data-guide-path={'table:' + table.name}>
+            <div
+              className="inspector-head"
+              data-guide-path={'table:' + table.name}
+            >
               <label>
                 Table{' '}
-                <NativeSelect
+                <Select
                   aria-label="Inspect table"
                   value={table.name}
-                  onChange={(e) => pick('table:' + e.target.value)}
+                  onValueChange={(value) => pick('table:' + value)}
                 >
                   {current.schema.tables.map((t) => (
-                    <NativeSelectOption key={t.name}>
-                      {t.name}
-                    </NativeSelectOption>
+                    <SelectOption key={t.name}>{t.name}</SelectOption>
                   ))}
-                </NativeSelect>
+                </Select>
               </label>
               <Button
                 size="lg"
@@ -288,22 +289,21 @@ export default function SchemaReview({
               })}
             </div>
             {current.schema.relations.length > 0 && (
-              <label className="edge-picker" data-guide-path={path.startsWith('ref:') ? path : undefined}>
+              <label
+                className="edge-picker"
+                data-guide-path={path.startsWith('ref:') ? path : undefined}
+              >
                 Relationship{' '}
-                <NativeSelect
+                <Select
                   aria-label="Inspect relationship"
                   value={path.startsWith('ref:') ? path.slice(4) : ''}
-                  onChange={(e) =>
-                    e.target.value && pick('ref:' + e.target.value)
-                  }
+                  onValueChange={(value) => value && pick('ref:' + value)}
                 >
-                  <NativeSelectOption value="">
-                    Select a relationship
-                  </NativeSelectOption>
+                  <SelectOption value="">Select a relationship</SelectOption>
                   {current.schema.relations.map((r) => (
-                    <NativeSelectOption key={r.id}>{r.id}</NativeSelectOption>
+                    <SelectOption key={r.id}>{r.id}</SelectOption>
                   ))}
-                </NativeSelect>
+                </Select>
               </label>
             )}
           </div>

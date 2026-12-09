@@ -80,7 +80,8 @@ test('annotation cursor targets options and selected passages, supports touch an
     await choiceComment.fill('Confirm the storage footprint.')
     const proposal = page.locator('.kind-proposal')
     const passage = proposal.locator('.prose-body')
-    await passage.scrollIntoViewIfNeeded()
+    // Leave room for a horizontal text drag without activating viewport-edge autoscroll.
+    await passage.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     const box = await passage.evaluate((el) => {
       const range = document.createRange()
       const text = el.firstChild

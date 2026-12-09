@@ -91,10 +91,10 @@
   width: 100%;
   padding-top: 7px;
 }
-.journey-dock [data-slot='native-select-wrapper'] {
+.journey-dock [data-slot='select-wrapper'] {
   width: 100%;
 }
-.journey-dock [data-slot='native-select'] {
+.journey-dock [data-slot='select-trigger'] {
   white-space: nowrap;
   font-weight: 550;
 }

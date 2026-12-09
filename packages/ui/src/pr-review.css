@@ -354,31 +354,7 @@
 .pr-coverage-summary progress::-moz-progress-bar {
   background: var(--stage-teal);
 }
-.pr-files details + details {
-  border-block-start: 1px solid var(--line);
-}
-.pr-files details summary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.5rem;
-  padding: 0.6rem 0.35rem;
-  list-style: none;
-}
-.pr-files details summary::-webkit-details-marker {
-  display: none;
-}
-.pr-files details:not([open]) summary > svg {
-  transform: rotate(-90deg);
-}
-.pr-files details summary strong {
-  color: var(--ink);
-  font-family: var(--workspace-mono);
-  overflow-wrap: anywhere;
-}
-.pr-files details summary span {
-  margin-inline-start: auto;
-}
+.pr-files .disclosure-title { font-family: var(--workspace-mono); }
 .pr-files details[open] {
   background: color-mix(in srgb, var(--stage-blue-bg) 25%, var(--paper));
 }
@@ -524,10 +500,8 @@
 }
 .pr-diff-row[data-pr-selected] {
   box-shadow: inset 3px 0 var(--accent);
-  background-image: linear-gradient(
-    var(--pr-selected-wash),
-    var(--pr-selected-wash)
-  );
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 .pr-diff-row > .pr-row-threads {
   display: flex;

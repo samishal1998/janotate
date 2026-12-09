@@ -27,6 +27,7 @@ import {
   skillMarkdown,
   workflowMarkdown,
 } from './agent-context.ts'
+import { tools } from '../../core/src/schema.ts'
 import { prReport } from '../../core/src/pr-review.ts'
 export async function main() {
   if (process.versions.node.split('.')[0] !== '24')
@@ -43,6 +44,7 @@ export async function main() {
       json: { type: 'boolean' },
       title: { type: 'string' },
       example: { type: 'boolean' },
+      browser: { type: 'boolean' },
     },
   })
 
@@ -52,8 +54,10 @@ export async function main() {
       [
         'janotate [--data DIR] [--port NUMBER] [--no-open]  Start or find the workspace',
         'janotate mcp                                     Connect an agent over stdio',
-        'janotate context [ITEM_KIND] [--json]            Read the workflow or an item reference',
+        'janotate context [content|ITEM_KIND] [--json]            Read the workflow or an item reference',
         'janotate skill [install]                         Print the skill or install it in this project',
+        'janotate review open|preview FILE [--json]       Open or validate a review payload',
+        'janotate review close REVIEW_ID [--json]         Close an open review without submitting',
         'janotate review-pr REPORT | --example             Open a feynman-review v2 report',
         'janotate voice status                            Inspect project narration settings',
       ].join('\n'),
@@ -61,15 +65,18 @@ export async function main() {
     return
   }
   if (cmd === 'context') {
-    if (rest.length) throw Error('Usage: janotate context [ITEM_KIND] [--json]')
+    if (rest.length)
+      throw Error('Usage: janotate context [content|ITEM_KIND] [--json]')
     const markdown = contextText(arg)
     const item = catalog.items.find((i) => i.kind === arg)
     console.log(
       values.json
         ? JSON.stringify(
-            item
-              ? { ...item, markdown }
-              : { ...catalog, workflow: workflowMarkdown() },
+            arg === 'content'
+              ? { ...catalog.content, markdown }
+              : item
+                ? { ...item, markdown }
+                : { ...catalog, workflow: workflowMarkdown() },
             null,
             2,
           )
@@ -88,7 +95,75 @@ export async function main() {
   const data = resolve(values.data ?? '.janotate')
   if (cmd === 'voice') return voiceCommand(data, positionals.slice(1))
   let prInput
-  if (cmd === 'review-pr') {
+  if (cmd === 'review') {
+    if (rest.length !== 1 || !['open', 'preview', 'close'].includes(arg))
+      throw Error(
+        'Usage: janotate review open|preview FILE or janotate review close REVIEW_ID',
+      )
+    if (values.host) throw Error('Use MCP directly for a hosted workspace')
+    if (arg === 'close') tools.review_close.parse({ review_id: rest[0] })
+    else {
+      if (statSync(rest[0]).size > DEFAULT_MAX_REQUEST_BODY_SIZE * 4)
+        throw Error('Review input exceeds 16 MiB')
+      const raw = JSON.parse(readFileSync(rest[0], 'utf8'))
+      const input = Array.isArray(raw)
+        ? { title: values.title ?? 'Project review', items: raw }
+        : raw
+      prInput = tools.review_open.parse({
+        ...input,
+        title: values.title ?? input.title,
+        mode: values.session ? 'session' : input.mode,
+      })
+      if (
+        Buffer.byteLength(JSON.stringify(prInput)) + 200 >
+        DEFAULT_MAX_REQUEST_BODY_SIZE
+      )
+        throw Error('Review exceeds MCP request size')
+      const warnings = []
+      function checkFields(raw, normalized, path) {
+        if (
+          warnings.length >= 50 ||
+          !raw ||
+          typeof raw !== 'object' ||
+          !normalized
+        )
+          return
+        for (const field of Object.keys(raw)) {
+          if (warnings.length >= 50) break
+          const location = path ? path + '.' + field : field
+          if (!Object.hasOwn(normalized, field))
+            warnings.push('Ignored field: ' + location)
+          else checkFields(raw[field], normalized[field], location)
+        }
+      }
+      checkFields(input, prInput, '')
+      if (arg === 'preview' && !values.browser) {
+        const outline = prInput.items.map((i, n) => ({
+          number: n + 1,
+          kind: i.kind,
+          title: i.title,
+          group: i.group,
+        }))
+        console.log(
+          values.json
+            ? JSON.stringify({ title: prInput.title, outline, warnings })
+            : [
+                prInput.title,
+                ...outline.map(
+                  (i) => i.number + '. ' + i.title + ' (' + i.kind + ')',
+                ),
+                ...warnings,
+              ].join('\n'),
+        )
+        return
+      }
+      if (arg === 'preview') {
+        prInput.mode = 'session'
+        prInput.ttl_hours = 1
+      }
+      for (const warning of warnings) console.error(warning)
+    }
+  } else if (cmd === 'review-pr') {
     if ((!arg && !values.example) || (arg && values.example) || rest.length)
       throw Error(
         'Usage: janotate review-pr REPORT | --example [--title TITLE] [--json]',
@@ -146,6 +221,17 @@ export async function main() {
   } else if (arg || (cmd && !['mcp', 'serve'].includes(cmd)))
     throw Error('Unknown command. Run janotate --help.')
   mkdirSync(data, { recursive: true, mode: 0o700 })
+  if (data === resolve('.janotate')) {
+    try {
+      writeFileSync(
+        resolve(data, '.gitignore'),
+        '*\n!decisions/\n!decisions/*.md\n',
+        { flag: 'wx' },
+      )
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+    }
+  }
   const lock = resolve(data, 'server.json')
   const port = Number(
     values.port ??
@@ -239,12 +325,27 @@ export async function main() {
     }
     if (!origin) throw Error('Could not start the server on port ' + port)
   }
-  if (cmd === 'mcp' || cmd === 'review-pr') {
+  if (cmd === 'mcp' || cmd === 'review-pr' || cmd === 'review') {
     const client = new Client({ name: 'Janotate', version: '0.0.0' })
     await client.connect(
       new StreamableHTTPClientTransport(new URL('/mcp', origin)),
     )
-    if (cmd === 'review-pr') {
+    if (cmd === 'review' && arg === 'close') {
+      try {
+        const r = await client.callTool({
+          name: 'review_close',
+          arguments: { review_id: rest[0] },
+        })
+        if (r.isError) throw Error(r.content[0].text)
+        console.log(
+          values.json ? JSON.stringify(r.structuredContent) : 'Review closed',
+        )
+      } finally {
+        await client.close()
+      }
+      return
+    }
+    if (cmd === 'review-pr' || cmd === 'review') {
       try {
         const result = await client.callTool({
           name: 'review_open',
@@ -277,7 +378,12 @@ export async function main() {
       return r.structuredContent
     }).connect(new StdioServerTransport())
   } else {
-    console.log(origin)
+    if (values.json)
+      console.log(JSON.stringify({ url: origin, mcp: origin + '/mcp' }))
+    else {
+      console.log(origin)
+      console.error('MCP endpoint: ' + origin + '/mcp')
+    }
     if (!values['no-open']) openBrowser(origin)
   }
 }

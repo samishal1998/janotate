@@ -10,6 +10,8 @@ Workspace reviews persist in `.janotate/workspace.sqlite`. Treat the database as
 
 On the home page, **Connect your agent** provides the MCP endpoint for that workspace. The server advertises a workflow, a catalog and an authoring reference per item. Use `janotate context plan` to read a reference offline, or `janotate skill install` to add the workflow to the current project's agent skills. [Agent setup guide](packages/docs/src/content/docs/agents/workflow.md)
 
+To author a review, choose the response first. A decision can carry a shared comparison table plus a different snippet or diff in each option. Read `janotate context content` or preview the [mixed decision example](packages/docs/public/examples/mixed-decision.json) with `node bin/janotate.mjs review preview packages/docs/public/examples/mixed-decision.json --browser`.
+
 Run `janotate review-pr --example` for an interactive pull request review, or `janotate review-pr path/to/review.json` for a validated feynman-review v2 report. Add `--data .janotate/schema-demo` to use the existing Field Notes workspace. The browser returns the reviewer's verdict and anchored discussion to the agent.
 
 For a local package install, run `npm pack` in this checkout, then `npm install /absolute/path/to/janotate-0.0.0.tgz` in your project. The tarball includes the UI and searchable Starlight site. Runtime installation needs Node 24 and the package dependencies.

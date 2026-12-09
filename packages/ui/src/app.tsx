@@ -1,10 +1,14 @@
+import { orbitalArt } from './orbital-art'
+import { ReviewStudio } from './review-studio'
+import { GuidedConversation } from './guided-conversation'
+import { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group'
+import { Badge } from './components/ui/badge'
+import { Input } from './components/ui/input'
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { dbmlPatch } from '../../core/src/dbml-patch'
 import './theme.css'
 import { Button } from './components/ui/button'
-import { Appearance } from './appearance'
-import { VoiceSettings } from './voice-settings'
 import { EndReview } from './end-review'
 import { Home } from './home'
 import { AnnotationMode, AnnotationTool } from './annotation-tool'
@@ -12,6 +16,10 @@ import { Journey } from './journey'
 import { ReadAloudProvider } from './read-aloud'
 import { Item } from './item'
 import { Icon, itemIcon } from './components/icon'
+import { WorkspaceHeader } from './workspace-header'
+import { ReviewOverview } from './review-overview'
+import './workspace-design.css'
+import './space-theme.css'
 import { DecisionLog } from './log'
 import { groupThreads, threadLocation } from './discussion'
 const mobileHeader = matchMedia('(max-width: 700px)')
@@ -52,7 +60,6 @@ function App() {
     subscribeHeader,
     () => mobileHeader.matches,
   )
-  const Identity = narrow ? 'header' : 'div'
   const id = location.pathname.split('/')[2],
     api = '/api/review/' + id
   const [review, setReview] = useState(null),
@@ -204,6 +211,8 @@ function App() {
 
   const open = review?.state === 'open'
   const [navOpen, setNavOpen] = useState(false)
+  const [wideEditor, setWideEditor] = useState(false)
+  const [threadSearch, setThreadSearch] = useState('')
   const [activeItem, setActiveItem] = useState('')
   const [annotating, setAnnotating] = useState(false)
   const [focusMode, setFocusMode] = useState(
@@ -212,8 +221,18 @@ function App() {
   const [focused, setFocused] = useState(() =>
     location.hash.replace(/^#item-/, ''),
   )
-  const [surface, setSurface] = useState('items'),
+  const itemsButton = useRef<HTMLButtonElement>(null)
+  const [chosenSurface, setSurface] = useState<string | null>(() =>
+      new URLSearchParams(location.search).get('view') === 'overview'
+        ? 'overview'
+        : null,
+    ),
     [filter, setFilter] = useState('')
+  const surface =
+    chosenSurface ??
+    (review?.items[0]?.guide && !location.hash && !focusMode
+      ? 'guide'
+      : 'items')
   const focusedIndex = Math.max(
     0,
     review?.items.findIndex((i) => i.id === focused) ?? 0,
@@ -222,12 +241,27 @@ function App() {
   const threads = groupThreads(review?.comments ?? []).sort(
     (a, b) => b.at(-1).cursor - a.at(-1).cursor,
   )
+  const matchingThreads = threads.filter((thread) => {
+    const term = threadSearch.trim().toLowerCase()
+    const item = review.items.find((i) => i.id === thread[0].item_id)
+    return (
+      !term ||
+      item?.title.toLowerCase().includes(term) ||
+      thread.some((c) => c.body.toLowerCase().includes(term))
+    )
+  })
   const filteredItems =
     review?.items.filter((i) =>
-      (i.title + ' ' + i.kind)
+      (i.title + ' ' + i.kind + ' ' + (i.group ?? ''))
         .toLowerCase()
         .includes(filter.trim().toLowerCase()),
     ) ?? []
+  const outlineGroups = new Map<string, typeof filteredItems>()
+  for (const item of filteredItems) {
+    const group = item.group ?? ''
+    if (!outlineGroups.has(group)) outlineGroups.set(group, [])
+    outlineGroups.get(group).push(item)
+  }
   function showItem(key) {
     setSurface('items')
     setFocused(key)
@@ -242,10 +276,30 @@ function App() {
   useEffect(() => {
     function hash() {
       if (location.hash.startsWith('#item-')) showItem(location.hash.slice(6))
+      if (location.hash.startsWith('#ref-')) {
+        const [key, ...segments] = location.hash.slice(5).split('/')
+        let section: string
+        try {
+          section = decodeURIComponent(segments.join('/'))
+        } catch {
+          return
+        }
+        const item = review?.items.find((i) => i.key === key)
+        if (!item) return
+        showItem(item.id)
+        if (section)
+          requestAnimationFrame(() =>
+            document
+              .getElementById('item-' + item.id)
+              ?.querySelector('[data-section="' + CSS.escape(section) + '"]')
+              ?.scrollIntoView({ block: 'center' }),
+          )
+      }
     }
+    if (location.hash.startsWith('#ref-')) hash()
     window.addEventListener('hashchange', hash)
     return () => window.removeEventListener('hashchange', hash)
-  }, [])
+  }, [review?.id, focusMode])
 
   useEffect(() => {
     if (!review?.id || focusMode || surface !== 'items') return
@@ -286,57 +340,33 @@ function App() {
       destination={[surface, focusMode, focused].join('/')}
       visit={visit}
     >
-      <aside className="rail">
-        <Identity
-          className={narrow ? 'identity topbar mobile-header' : 'identity'}
-        >
-          <a className="wordmark" href="/" aria-label="Janotate home">
-            Janotate
-          </a>
-          {narrow && (
-            <div className="workspace-preferences">
-              <Appearance />
-              <VoiceSettings />
-            </div>
-          )}
-          <button
-            className="menu-toggle"
-            aria-label="Menu"
-            aria-expanded={navOpen}
-            aria-controls="workspace-nav"
-            onClick={() => setNavOpen(!navOpen)}
-          >
-            <Icon name="menu" /> <span>Menu</span>
-          </button>
-        </Identity>
+      <WorkspaceHeader
+        current={id ? 'Reviews' : 'Decision log'}
+        outline={
+          narrow && review
+            ? { open: navOpen, toggle: () => setNavOpen(!navOpen) }
+            : undefined
+        }
+      />
+      <aside
+        className="rail"
+        data-surface={surface}
+        data-hidden={(review && wideEditor && !narrow) || undefined}
+      >
         <nav id="workspace-nav" className={navOpen ? 'expanded' : ''}>
-          <div className="nav-label">Workspace</div>
-          <a className="nav-link" href="/">
-            <Icon name="home" /> Home
-          </a>
-          {id && (
-            <a className="nav-link current" aria-current="page" href="#review">
-              <Icon name="board" /> Current review
-            </a>
-          )}
-          <a
-            className={'nav-link ' + (!id ? 'current' : '')}
-            aria-current={!id ? 'page' : undefined}
-            href="/decisions"
-          >
-            <Icon name="log" /> Decision log
-          </a>
           {review && (
             <div className="item-outline">
-              <label className="outline-search">
-                <Icon name="search" />
-                <input
-                  aria-label="Find a review item"
-                  placeholder="Find an item"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                />
-              </label>
+              {review.items.length > 5 && (
+                <label className="outline-search">
+                  <Icon name="search" />
+                  <Input
+                    aria-label="Find a review item"
+                    placeholder="Find an item"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                  />
+                </label>
+              )}
               <div className="nav-label">
                 Review outline <span>{review.items.length}</span>
               </div>
@@ -346,28 +376,63 @@ function App() {
                   <button onClick={() => setFilter('')}>Clear search</button>
                 </div>
               )}
-              {filteredItems.map((i) => (
-                <a
-                  key={i.id}
-                  aria-current={
-                    (focusMode
-                      ? shown?.id === i.id
-                      : activeItem === 'item-' + i.id) && surface === 'items'
-                      ? 'location'
-                      : undefined
-                  }
-                  href={'#item-' + i.id}
-                  onClick={() => showItem(i.id)}
-                >
-                  <Icon name={itemIcon(i.kind)} size={17} />
-                  {i.title}
-                </a>
+              {Array.from(outlineGroups, ([group, items]) => (
+                <div key={group}>
+                  {group && <div className="outline-group">{group}</div>}
+                  {items.map((i) => (
+                    <a
+                      key={i.id}
+                      aria-current={
+                        (surface === 'guide' && shown?.id === i.id) ||
+                        (surface === 'items' &&
+                          (focusMode
+                            ? shown?.id === i.id
+                            : activeItem === 'item-' + i.id))
+                          ? 'location'
+                          : undefined
+                      }
+                      data-kind={i.kind}
+                      href={i.key ? '#ref-' + i.key : '#item-' + i.id}
+                      onClick={(event) => {
+                        if (
+                          event.ctrlKey ||
+                          event.metaKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        )
+                          return
+                        if (surface === 'guide') {
+                          event.preventDefault()
+                          setFocused(i.id)
+                          setNavOpen(false)
+                        } else showItem(i.id)
+                      }}
+                    >
+                      <span className="outline-kind">
+                        <Icon name={itemIcon(i.kind)} size={16} />
+                      </span>
+                      {review.items.length > 1 && (
+                        <span>{review.items.indexOf(i) + 1}.</span>
+                      )}
+                      <span className="outline-title">{i.title}</span>
+                      {(i.value !== undefined || i.skipped) && (
+                        <span
+                          className="outline-result"
+                          aria-label={i.skipped ? 'Skipped' : 'Reviewed'}
+                          title={i.skipped ? 'Skipped' : 'Reviewed'}
+                        >
+                          <Icon
+                            name={i.skipped ? 'arrow' : 'check'}
+                            size={13}
+                          />
+                        </span>
+                      )}
+                    </a>
+                  ))}
+                </div>
               ))}
             </div>
           )}
-          <a className="nav-link docs-link" href="/docs/">
-            <Icon name="book" /> Documentation
-          </a>
         </nav>
         {review && (
           <Journey
@@ -381,28 +446,37 @@ function App() {
         )}
       </aside>
       <div className="canvas" data-focus={focusMode && surface === 'items'}>
-        {!narrow && (
-          <header className="topbar">
-            <nav className="workspace-path" aria-label="Breadcrumb">
-              <a href="/">
-                <Icon name="workspace" /> Workspace
-              </a>
-              <Icon name="chevron-right" size={13} />
-              <span aria-current="page">{id ? 'Review' : 'Decision log'}</span>
-            </nav>
-            <div className="workspace-preferences">
-              <Appearance />
-              <VoiceSettings />
-            </div>
-          </header>
-        )}
         <main id="review">
           {!id && <DecisionLog />}
           {review && (
             <>
-              <header className="review-summary">
+              <header className="review-summary" {...orbitalArt}>
+                <div className="review-path">
+                  <a href="/">Reviews</a>
+                  <Icon name="chevron-right" size={12} />
+                  <span>
+                    {review.mode === 'workspace'
+                      ? 'Project review'
+                      : 'Session review'}
+                  </span>
+                </div>
                 <div className="review-heading">
-                  <div>
+                  <div className="review-title-line">
+                    {!narrow && (
+                      <Button
+                        size="icon-sm"
+                        variant="outline"
+                        aria-label={
+                          wideEditor ? 'Show sidebar' : 'Hide sidebar'
+                        }
+                        title={wideEditor ? 'Show sidebar' : 'Hide sidebar'}
+                        aria-expanded={!wideEditor}
+                        aria-controls="workspace-nav"
+                        onClick={() => setWideEditor(!wideEditor)}
+                      >
+                        <Icon name="sidebar" />
+                      </Button>
+                    )}
                     <h1 tabIndex={-1} ref={reviewHeading}>
                       {review.title}
                     </h1>
@@ -436,15 +510,7 @@ function App() {
                           ? 'Ended without submission'
                           : 'Expired'}
                   </span>
-                  <span>
-                    <Icon name="workspace" />
-                    {review.mode === 'session' ? 'Session' : 'Workspace'}
-                  </span>
-                  <span>
-                    <Icon name="chat" />
-                    {review.comments.length}{' '}
-                    {review.comments.length === 1 ? 'comment' : 'comments'}
-                  </span>
+                  {review.mode === 'session' && <span>Session</span>}
                   <span className="review-progress">
                     <progress
                       aria-label="Review progress"
@@ -470,54 +536,56 @@ function App() {
                 data-single-item={review.items.length === 1}
               >
                 <div className="items-bar studio-bar">
-                  <div
+                  <ToggleGroup
                     className="studio-tabs"
-                    role="group"
                     aria-label="Review views"
+                    size="sm"
+                    spacing={1}
+                    value={[surface]}
+                    onValueChange={([view]) => view && setSurface(view)}
                   >
-                    <button
-                      aria-pressed={surface === 'items'}
-                      onClick={() => setSurface('items')}
-                    >
+                    <ToggleGroupItem value="overview">
+                      <Icon name="board" />
+                      Overview
+                    </ToggleGroupItem>
+                    <ToggleGroupItem ref={itemsButton} value="items">
                       <Icon name="layers" /> Items
-                    </button>
-                    <button
-                      aria-pressed={surface === 'threads'}
-                      onClick={() => setSurface('threads')}
-                    >
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="guide">
+                      <Icon name="cpu" /> Guide
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="threads">
                       <Icon name="chat" /> Threads{' '}
-                      <small>{threads.length}</small>
-                    </button>
-                  </div>
+                      <Badge variant="secondary">{threads.length}</Badge>
+                    </ToggleGroupItem>
+                  </ToggleGroup>
                 </div>
                 {surface === 'items' && (
                   <div className="reader-tools">
                     {review.items.length > 1 && (
-                      <div
-                        role="group"
+                      <ToggleGroup
                         className="layout-switch"
+                        size="sm"
+                        spacing={0}
+                        variant="outline"
                         aria-label="Reading layout"
-                      >
-                        <button
-                          aria-label="All items"
-                          aria-pressed={!focusMode}
-                          onClick={() => setFocusMode(false)}
-                        >
-                          All<span className="layout-detail"> items</span>
-                        </button>
-                        <button
-                          aria-label="Focus item"
-                          aria-pressed={focusMode}
-                          onClick={() => {
+                        value={[focusMode ? 'focus' : 'all']}
+                        onValueChange={([layout]) => {
+                          if (!layout) return
+                          if (layout === 'focus')
                             setFocused(
                               activeItem.replace('item-', '') || shown?.id,
                             )
-                            setFocusMode(true)
-                          }}
-                        >
+                          setFocusMode(layout === 'focus')
+                        }}
+                      >
+                        <ToggleGroupItem value="all" aria-label="All items">
+                          All<span className="layout-detail"> items</span>
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="focus" aria-label="Focus item">
                           Focus<span className="layout-detail"> item</span>
-                        </button>
-                      </div>
+                        </ToggleGroupItem>
+                      </ToggleGroup>
                     )}
                     {open && (
                       <AnnotationTool
@@ -557,16 +625,71 @@ function App() {
                   </div>
                 )}
               </div>
+              {surface === 'overview' && (
+                <ReviewOverview
+                  review={review}
+                  threads={threads}
+                  onItem={(key) => {
+                    setFocusMode(true)
+                    showItem(key)
+                  }}
+                  onThread={follow}
+                />
+              )}
               {surface === 'threads' && (
                 <section className="thread-inbox">
-                  <h2>Review discussion</h2>
+                  <header className="inbox-heading">
+                    <h2>Review discussion</h2>
+                    {threads.length > 0 && (
+                      <label>
+                        <Icon name="search" size={15} />
+                        <Input
+                          type="search"
+                          aria-label="Search discussion"
+                          placeholder="Find a message or item"
+                          value={threadSearch}
+                          onChange={(event) =>
+                            setThreadSearch(event.target.value)
+                          }
+                        />
+                      </label>
+                    )}
+                  </header>
                   {threads.length === 0 ? (
-                    <p>
-                      No threads yet. Select a passage or an item to start a
-                      discussion.
+                    <div className="discussion-empty">
+                      <Icon name="chat" size={22} />
+                      <div>
+                        <h3>No threads yet</h3>
+                        <p>
+                          {review.state === 'open'
+                            ? 'Choose an item, then select a passage or use its comment button.'
+                            : 'This review closed without a discussion.'}
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSurface('items')
+                            itemsButton.current?.focus()
+                          }}
+                        >
+                          View items <Icon name="arrow" size={14} />
+                        </Button>
+                      </div>
+                    </div>
+                  ) : !matchingThreads.length ? (
+                    <p role="status">
+                      No matching threads.{' '}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setThreadSearch('')}
+                      >
+                        Clear search
+                      </Button>
                     </p>
                   ) : (
-                    threads.map((thread) => {
+                    matchingThreads.map((thread) => {
                       const c = thread[0]
                       const item = review.items.find((i) => i.id === c.item_id)
                       const last = thread.at(-1)
@@ -617,28 +740,58 @@ function App() {
                   )}
                 </section>
               )}
-              <AnnotationMode.Provider
-                value={open && surface === 'items' && annotating}
+              <ReviewStudio
+                active={surface === 'guide'}
+                shown={shown}
+                items={review.items}
+                index={focusedIndex}
+                choose={setFocused}
+                expand={() => {
+                  setFocusMode(true)
+                  showItem(shown.id)
+                }}
+                open={open}
+                annotating={annotating}
+                setAnnotating={setAnnotating}
+                conversation={
+                  shown && (
+                    <ReviewPanel hidden={surface !== 'guide'} focused={false}>
+                      <GuidedConversation
+                        review={review}
+                        item={shown}
+                        busy={busy}
+                        post={post}
+                      />
+                    </ReviewPanel>
+                  )
+                }
               >
-                {review.items.map((i) => (
-                  <ReviewPanel
-                    key={i.id}
-                    focused={focusMode && surface === 'items'}
-                    hidden={
-                      surface !== 'items' || (focusMode && shown?.id !== i.id)
-                    }
-                  >
-                    <Item
-                      visit={visit?.item === i.id ? visit : null}
-                      key={i.id + ':' + i.revision + ':' + review.state}
-                      item={i}
-                      review={review}
-                      post={post}
-                      stage={stage}
-                    />
-                  </ReviewPanel>
-                ))}
-              </AnnotationMode.Provider>
+                <AnnotationMode.Provider
+                  value={open && surface !== 'threads' && annotating}
+                >
+                  {review.items.map((i) => (
+                    <ReviewPanel
+                      key={i.id}
+                      focused={focusMode && surface === 'items'}
+                      hidden={
+                        (surface !== 'items' && surface !== 'guide') ||
+                        ((surface === 'guide' || focusMode) &&
+                          shown?.id !== i.id)
+                      }
+                    >
+                      <Item
+                        visit={visit?.item === i.id ? visit : null}
+                        key={i.id + ':' + i.revision + ':' + review.state}
+                        studio={surface === 'guide'}
+                        item={i}
+                        review={review}
+                        post={post}
+                        stage={stage}
+                      />
+                    </ReviewPanel>
+                  ))}
+                </AnnotationMode.Provider>
+              </ReviewStudio>
             </>
           )}
           {id && !review && connection === 'Missing' && (

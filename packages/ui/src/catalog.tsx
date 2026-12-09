@@ -1,4 +1,7 @@
-import { NativeSelect, NativeSelectOption } from './components/ui/native-select'
+import { DisclosureHeading } from './components/ui/disclosure-heading'
+import { Input } from './components/ui/input'
+import { Checkbox, RadioChoice, RadioGroup } from './components/ui/choice'
+import { Select, SelectOption } from './components/ui/select'
 import { Proposal } from './proposal'
 import { Ranking, Ranges, ScopeBoard } from './interactive-inputs'
 import React, { useState } from 'react'
@@ -38,25 +41,26 @@ export function Catalog({
   const select = (id, label, choices, initial = '') => (
     <label key={id} className="select-field">
       <span>{label}</span>
-      <NativeSelect
+      <Select
         disabled={!open}
         value={values[id] ?? initial}
-        onChange={(e) => change({ ...values, [id]: e.target.value })}
+        onValueChange={(value) => change({ ...values, [id]: value })}
       >
-        <NativeSelectOption value="">Choose</NativeSelectOption>
+        <SelectOption value="">Choose</SelectOption>
         {choices.map((v) => (
-          <NativeSelectOption key={v}>{v}</NativeSelectOption>
+          <SelectOption key={v}>{v}</SelectOption>
         ))}
-      </NativeSelect>
+      </Select>
     </label>
   )
   const reviewed = (
-    <label>
-      <input
+    <label className="reviewed-control">
+      <Checkbox
         disabled={!open}
-        type="checkbox"
         checked={values.review === 'reviewed'}
-        onChange={(e) => change(e.target.checked ? { review: 'reviewed' } : {})}
+        onCheckedChange={(checked) =>
+          change(checked ? { review: 'reviewed' } : {})
+        }
       />{' '}
       Reviewed
     </label>
@@ -97,7 +101,7 @@ export function Catalog({
               </button>
               <label>
                 Answer
-                <input
+                <Input
                   value={
                     values[e.id]?.startsWith('answer:')
                       ? values[e.id].slice(7)
@@ -170,17 +174,46 @@ export function Catalog({
       return (
         <>
           {item.blocks.map((b) => (
-            <details key={b.id} data-guide-path={'block:' + b.id}>
-              <summary>{b.label}</summary>
-              <React.Suspense fallback={<pre>{b.code}</pre>}>
-                <CodeEditor
-                  filename={b.label}
-                  language={b.language ?? 'javascript'}
-                  value={b.code}
-                  readOnly
-                  change={undefined}
-                />
-              </React.Suspense>
+            <details
+              className="review-disclosure"
+              key={b.id}
+              data-guide-path={'block:' + b.id}
+            >
+              <DisclosureHeading
+                icon="code"
+                detail={[
+                  b.language,
+                  b.baseline !== undefined ? 'Version comparison' : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              >
+                {b.label}
+              </DisclosureHeading>
+              <div
+                className={
+                  b.baseline !== undefined ? 'source-comparison' : undefined
+                }
+              >
+                {(b.baseline === undefined
+                  ? [[b.label, b.code]]
+                  : [
+                      ['Today', b.baseline],
+                      ['Proposed', b.code],
+                    ]
+                ).map(([label, value]) => (
+                  <React.Suspense key={label} fallback={<pre>{value}</pre>}>
+                    <CodeEditor
+                      filename={label}
+                      language={b.language ?? 'javascript'}
+                      keywords={b.keywords}
+                      value={value}
+                      readOnly
+                      change={undefined}
+                    />
+                  </React.Suspense>
+                ))}
+              </div>
               {mark('block:' + b.id, 'Comment on block')}
             </details>
           ))}
@@ -201,73 +234,72 @@ export function Catalog({
       )
     case 'matrix':
       return (
-        <table>
-          <caption>Weighted comparison</caption>
-          <thead>
-            <tr>
-              <th>Option</th>
-              {item.criteria.map((c) => (
-                <th key={c.id} data-guide-path={'weight:' + c.id}>
-                  <label>
-                    {c.label}
-                    <input
-                      type="number"
-                      min="0"
-                      value={values['weight:' + c.id] ?? c.weight}
-                      onChange={(e) =>
-                        change({
-                          ...values,
-                          ['weight:' + c.id]: e.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                </th>
-              ))}
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {item.options.map((o) => (
-              <tr key={o.id} data-guide-path={'option:' + o.id}>
-                <th>
-                  <label>
-                    <input
-                      type="radio"
-                      name={item.id}
-                      checked={values.option === o.id}
-                      onChange={() =>
-                        change({
-                          ...Object.fromEntries(
-                            item.criteria.map((c) => [
-                              'weight:' + c.id,
-                              String(c.weight),
-                            ]),
-                          ),
-                          ...values,
-                          option: o.id,
-                        })
-                      }
-                    />
-                    {o.label}
-                  </label>
-                </th>
+        <RadioGroup
+          aria-label="Weighted comparison"
+          disabled={!open}
+          value={values.option ?? null}
+          onValueChange={(option) =>
+            change({
+              ...Object.fromEntries(
+                item.criteria.map((c) => ['weight:' + c.id, String(c.weight)]),
+              ),
+              ...values,
+              option,
+            })
+          }
+        >
+          <table>
+            <caption>Weighted comparison</caption>
+            <thead>
+              <tr>
+                <th>Option</th>
                 {item.criteria.map((c) => (
-                  <td key={c.id}>{o.scores[c.id]}</td>
+                  <th key={c.id} data-guide-path={'weight:' + c.id}>
+                    <label>
+                      {c.label}
+                      <Input
+                        type="number"
+                        min="0"
+                        value={values['weight:' + c.id] ?? c.weight}
+                        onChange={(e) =>
+                          change({
+                            ...values,
+                            ['weight:' + c.id]: e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                  </th>
                 ))}
-                <td>
-                  {item.criteria.reduce(
-                    (sum, c) =>
-                      sum +
-                      (o.scores[c.id] ?? 0) *
-                        Number(values['weight:' + c.id] ?? c.weight),
-                    0,
-                  )}
-                </td>
+                <th>Total</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {item.options.map((o) => (
+                <tr key={o.id} data-guide-path={'option:' + o.id}>
+                  <th>
+                    <label>
+                      <RadioChoice value={o.id} />
+                      {o.label}
+                    </label>
+                  </th>
+                  {item.criteria.map((c) => (
+                    <td key={c.id}>{o.scores[c.id]}</td>
+                  ))}
+                  <td>
+                    {item.criteria.reduce(
+                      (sum, c) =>
+                        sum +
+                        (o.scores[c.id] ?? 0) *
+                          Number(values['weight:' + c.id] ?? c.weight),
+                      0,
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </RadioGroup>
       )
     case 'scope_board':
       return <ScopeBoard {...{ item, values, change, open }} />

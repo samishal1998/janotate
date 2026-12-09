@@ -1,0 +1,19 @@
+{
+  "title": "Review the PML retry policy",
+  "items": [
+    {
+      "kind": "proposal", "key": "policy", "group": "Retry policy", "title": "Delivery contract",
+      "sections": [{"id":"retry","label":"Retries","body":"A delivery keeps its `receipt` through a retry.\n\n- Recover the saved receipt.\n- Send the original result.\n\n```diff\n- SEND draft\n+ RETURN receipt\n```"}]
+    },
+    {
+      "kind":"function_overview","key":"implementation","group":"Retry policy","title":"Compare the rule",
+      "context":"This rule runs after the server has recorded a delivery.",
+      "blocks":[{"id":"delivery","label":"Delivery rule","language":"pml","keywords":["WHEN","SEND","RETURN"],"baseline":"WHEN retry\n  SEND draft","code":"WHEN retry\n  RETURN receipt"}]
+    },
+    {
+      "kind":"decision","group":"Retry policy","title":"How should retries behave?",
+      "prompt":"Choose the behavior for the [retry contract](#ref-policy/retry).",
+      "options":[{"id":"reuse","label":"Return the saved receipt","tradeoffs":"Preserves the original result.\n\n```pml\nRETURN receipt\n```"},{"id":"resend","label":"Send again","tradeoffs":"May create a duplicate.\n\n```pml\nSEND draft\n```"}]
+    }
+  ]
+}

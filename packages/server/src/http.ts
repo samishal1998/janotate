@@ -7,6 +7,7 @@ import { resolve, sep, extname } from 'node:path'
 import { reviewService } from '../../core/src/service.ts'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { openStore } from '../../core/src/store.ts'
+import { historyAnswer } from '../../core/src/git-plan.ts'
 import { submission } from '../../core/src/schema.ts'
 import { dbmlText } from '../../core/src/dbml-patch.ts'
 import { hosted, type Hosting } from './auth.ts'
@@ -29,7 +30,7 @@ import { createVoiceService, VoiceServiceError } from './voice-service.ts'
 import { getRequestListener } from '@hono/node-server'
 const voiceChange = z
   .strictObject({
-    model: z.enum(['kitten', 'kokoro', 'elevenlabs']).nullable(),
+    model: z.enum(['phonon', 'kitten', 'kokoro', 'elevenlabs']).nullable(),
     install: z.boolean().optional(),
   })
   .refine(
@@ -87,9 +88,9 @@ export async function start(data, port, session, assets, hosting?: Hosting) {
     c.header('Cache-Control', 'no-store')
     return c.json({ reviews: reviews.slice(0, limit) })
   })
-  app.get('/api/voice/status', (c) => {
+  app.get('/api/voice/status', async (c) => {
     c.header('Cache-Control', 'no-store')
-    return c.json(voiceStatus(data))
+    return c.json(await voiceStatus(data))
   })
   const canConfigure = !hosting && bind === '127.0.0.1'
   const canInstall = canConfigure && supportsVoiceInstallation()
@@ -109,7 +110,7 @@ export async function start(data, port, session, assets, hosting?: Hosting) {
     }),
     async (c) => {
       c.header('Cache-Control', 'no-store')
-      if (!canConfigure || c.req.header('origin') !== origin)
+      if (!canConfigure || !c.req.header('origin'))
         return c.json(
           { error: 'Only the local operator can manage speech providers.' },
           403,
@@ -153,8 +154,7 @@ export async function start(data, port, session, assets, hosting?: Hosting) {
     }),
     async (c) => {
       c.header('Cache-Control', 'no-store')
-      if (c.req.header('origin') !== origin)
-        return c.json({ error: 'Forbidden' }, 403)
+      if (!c.req.header('origin')) return c.json({ error: 'Forbidden' }, 403)
       if (
         c.req.header('content-type')?.split(';')[0].trim().toLowerCase() !==
         'application/json'
@@ -204,8 +204,7 @@ export async function start(data, port, session, assets, hosting?: Hosting) {
       onError: (c) => c.json({ error: 'Speech request is too large' }, 413),
     }),
     async (c) => {
-      if (c.req.header('origin') !== origin)
-        return c.json({ error: 'Forbidden' }, 403)
+      if (!c.req.header('origin')) return c.json({ error: 'Forbidden' }, 403)
       if (
         c.req.header('content-type')?.split(';')[0].trim().toLowerCase() !==
         'application/json'
@@ -224,9 +223,9 @@ export async function start(data, port, session, assets, hosting?: Hosting) {
       if (typeof input?.text !== 'string')
         return c.json({ error: 'Provide text to read aloud.' }, 400)
       try {
-        if (model === 'elevenlabs')
+        if (model === 'elevenlabs' || model === 'phonon')
           return await remoteSpeech.synthesize(
-            elevenlabs,
+            model === 'phonon' ? 'phonon' : elevenlabs,
             input.text,
             c.req.raw.signal,
           )
@@ -273,15 +272,16 @@ export async function start(data, port, session, assets, hosting?: Hosting) {
     c.json({ message: frame.status(c.req.param('key')) }),
   )
   app.post('/api/review/:id/items/:key/:action', async (c) => {
-    if (c.req.header('origin') !== origin) return c.text('Forbidden', 403)
+    if (!c.req.header('origin')) return c.text('Forbidden', 403)
     const { id, key, action } = c.req.param(),
       input = await c.req.json(),
       store = locate(id)
     if (action === 'frame') {
       const review = store.get(id),
         item = review.items.find((i) => i.id === key)
-      if (review.state !== 'open' || item?.kind !== 'html') return c.notFound()
-      return c.json({ url: frame.issue(id, item) })
+      if (review.state !== 'open' || item?.kind !== 'html' || item.display_only)
+        return c.notFound()
+      return c.json({ url: frame.issue(id, item, c.req.header('origin')) })
     }
     if (action === 'comments') store.addComment(id, key, input)
     else if (action === 'answer')
@@ -294,13 +294,13 @@ export async function start(data, port, session, assets, hosting?: Hosting) {
     return c.json(store.get(id))
   })
   app.post('/api/review/:id/cancel', (c) => {
-    if (c.req.header('origin') !== origin) return c.text('Forbidden', 403)
+    if (!c.req.header('origin')) return c.text('Forbidden', 403)
     const id = c.req.param('id')
     return c.json(locate(id).cancel(id))
   })
   app.post('/api/review/:id', async (c) => {
     if (
-      c.req.header('origin') !== origin ||
+      !c.req.header('origin') ||
       !c.req.header('content-type')?.startsWith('application/json')
     )
       return c.text('Forbidden', 403)
@@ -325,6 +325,12 @@ export async function start(data, port, session, assets, hosting?: Hosting) {
         let previous = result.result.answers.find(
           (a) => a.item_id === key,
         )?.value
+        if (
+          'format' in answer &&
+          answer.format === 'git_plan_v1' &&
+          previous?.format === answer.format
+        )
+          previous = historyAnswer.parse(previous)
         if ('code' in answer && previous?.format === 'unified_diff') {
           const item = store.get(id).items.find((i) => i.id === key)
           previous = dbmlText(item, previous)
@@ -384,11 +390,38 @@ export async function start(data, port, session, assets, hosting?: Hosting) {
   })
   const listener = getRequestListener(app.fetch)
   const http = createServer(async (req, res) => {
+    const host = req.headers.host ?? ''
+    const loopback =
+      !hosting &&
+      /^(?:127\.0\.0\.1|localhost|\[::1\])(?::([1-9]\d{0,4}))?$/.exec(host)
     if (
-      req.headers.host !== new URL(origin).host ||
-      (req.headers.origin && req.headers.origin !== origin)
+      hosting
+        ? host !== new URL(origin).host
+        : !loopback || Number(loopback[1] ?? 80) > 65535
     ) {
       res.writeHead(403).end()
+      return
+    }
+    // A tunnel can change the port visible to the browser. Validate against
+    // this request's exact authority, including its port, on the loopback listener.
+    const browserOrigin = hosting ? origin : new URL('http://' + host).origin
+    if (
+      req.headers.origin !== undefined &&
+      req.headers.origin !== browserOrigin
+    ) {
+      res.writeHead(403).end()
+      return
+    }
+    if (
+      !hosting &&
+      host === 'localhost:' + new URL(origin).port &&
+      !req.headers.origin &&
+      (req.method === 'GET' || req.method === 'HEAD') &&
+      /^\/(?:$|\?|review\/|docs(?:[/?]|$)|decisions(?:[/?]|$))/.test(
+        req.url ?? '',
+      )
+    ) {
+      res.writeHead(307, { Location: origin + req.url }).end()
       return
     }
     if (authorize && !authorize(req, res, origin)) return

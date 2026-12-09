@@ -325,9 +325,10 @@ test('reviewers follow evidence, return to old and new lines from threads, and s
       .locator('.pr-diff-row[data-match]')
       .getByText('return notes.insert(note);', { exact: false })
       .waitFor()
-    await card
-      .getByRole('combobox', { name: 'Your review' })
-      .selectOption('request_changes')
+    await card.getByRole('combobox', { name: 'Your review' }).click()
+    await page
+      .getByRole('option', { name: 'Request changes', exact: true })
+      .click()
     await page.getByRole('button', { name: 'Submit review' }).click()
     await page.getByText('Review submitted').waitFor()
     const done = (

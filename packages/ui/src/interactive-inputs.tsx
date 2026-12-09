@@ -1,4 +1,5 @@
-import { NativeSelect, NativeSelectOption } from './components/ui/native-select'
+import { Slider } from './components/ui/slider'
+import { Select, SelectOption } from './components/ui/select'
 import React, { useState } from 'react'
 
 import { columns } from '../../core/src/catalog'
@@ -90,16 +91,18 @@ export function Ranges({ item, values, change, open }) {
               {values[s.id]} {s.unit}
             </output>
           </span>
-          <input
-            aria-label={s.label}
-            aria-valuetext={values[s.id] + ' ' + (s.unit ?? '')}
-            type="range"
+          <Slider
+            label={s.label}
+            valueText={values[s.id] + ' ' + (s.unit ?? '')}
+
             min={s.min}
             max={s.max}
             step={s.step}
-            value={values[s.id]}
+            value={Number(values[s.id] ?? s.min)}
             disabled={!open}
-            onChange={(e) => change({ ...values, [s.id]: e.target.value })}
+            onValueChange={(value) =>
+              change({ ...values, [s.id]: String(value) })
+            }
           />
           <small>
             <span>
@@ -165,19 +168,19 @@ export function ScopeBoard({ item, values, change, open }) {
               >
                 <strong>{c.label}</strong>
                 <p>{c.reason}</p>
-                <NativeSelect
+                <Select
                   className="mt-2 w-full"
                   aria-label={c.label}
                   disabled={!open}
                   value={col}
-                  onChange={(e) =>
-                    change({ ...values, [c.id]: e.target.value })
+                  onValueChange={(value) =>
+                    change({ ...values, [c.id]: value })
                   }
                 >
                   {columns.map((v) => (
-                    <NativeSelectOption key={v}>{v}</NativeSelectOption>
+                    <SelectOption key={v}>{v}</SelectOption>
                   ))}
-                </NativeSelect>
+                </Select>
               </article>
             ))}
           </section>

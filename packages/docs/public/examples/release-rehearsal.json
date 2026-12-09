@@ -1,0 +1,367 @@
+{
+  "title": "Release rehearsal · promote, hold or recover",
+  "items": [
+    {
+      "spec": "flowchart TD\npush[Candidate revision] --> build[Build image]\npush --> contract[Contract suite]\nbuild --> attest[Record digest]\ncontract --> attest\nattest --> preview[Preview namespace]\npreview -->|smoke passed| ready[Canary candidate]",
+      "walkthrough": [
+        {
+          "label": "Start independent checks",
+          "description": "Build the candidate and verify API compatibility in parallel. Both jobs use the same commit.",
+          "targets": [
+            "node:push",
+            "edge:push->build",
+            "edge:push->contract"
+          ]
+        },
+        {
+          "label": "Join the results",
+          "description": "The release record needs a built image and a passing contract suite. Either result alone is insufficient.",
+          "targets": [
+            "edge:build->attest",
+            "edge:contract->attest",
+            "node:attest"
+          ]
+        },
+        {
+          "label": "Exercise the recorded digest",
+          "description": "Install the recorded image in preview and run a write followed by a read.",
+          "targets": [
+            "edge:attest->preview",
+            "node:preview"
+          ]
+        },
+        {
+          "label": "Hand off the candidate",
+          "description": "Only the digest exercised in preview is eligible for a traffic slice.",
+          "targets": [
+            "edge:preview->ready",
+            "node:ready"
+          ]
+        }
+      ],
+      "resources": {
+        "build": {
+          "kind": "Job",
+          "detail": "Produces one immutable image digest for this revision."
+        },
+        "contract": {
+          "kind": "Job",
+          "detail": "Runs the old client against the new API and the new client against the old API."
+        },
+        "attest": {
+          "kind": "Action",
+          "detail": "Requires both checks for the same revision before recording its digest."
+        }
+      },
+      "kind": "diagram",
+      "key": "pipeline",
+      "title": "From commit to a canary candidate",
+      "group": "Release rehearsal",
+      "base_label": "Passing checks",
+      "variants": [
+        {
+          "id": "incompatible",
+          "label": "Contract failure",
+          "description": "The image builds, but the old client cannot read its response.",
+          "spec": "flowchart TD\npush[Candidate revision] --> build[Build image]\npush --> contract[Contract suite]\nbuild --> cache[Image registry]\ncontract -->|schema mismatch| hold[Block promotion]\nhold --> fix[Revise contract]\nfix --> push",
+          "walkthrough": [
+            {
+              "label": "Produce a build",
+              "description": "The image exists in the registry even though the contract suite can still fail.",
+              "targets": [
+                "node:build",
+                "edge:build->cache",
+                "node:cache"
+              ]
+            },
+            {
+              "label": "Close the promotion gate",
+              "description": "A missing response field breaks the old client. This run has no edge to a canary environment.",
+              "targets": [
+                "node:contract",
+                "edge:contract->hold",
+                "node:hold"
+              ]
+            },
+            {
+              "label": "Recheck a new revision",
+              "description": "Restore compatibility and rerun both jobs. A cached artifact alone cannot promote the revised commit.",
+              "targets": [
+                "edge:hold->fix",
+                "edge:fix->push",
+                "node:push"
+              ]
+            }
+          ],
+          "resources": {
+            "build": {
+              "kind": "Job",
+              "detail": "Produces one immutable image digest for this revision."
+            },
+            "contract": {
+              "kind": "Job",
+              "detail": "Runs the old client against the new API and the new client against the old API."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "spec": "flowchart TD\nroute[Traffic split] -->|95%| old[Stable replicas]\nroute -->|5%| new[Canary replicas]\nnew --> metrics[Candidate metrics]\nmetrics --> gate[Evaluate window]\ngate -->|healthy| promote[Promote digest]\npromote --> watch[Observe at full traffic]",
+      "walkthrough": [
+        {
+          "label": "Isolate the cohort",
+          "description": "Send 5% of requests to the candidate. Keep its error counts separate from stable traffic.",
+          "targets": [
+            "node:route",
+            "edge:route->old",
+            "edge:route->new"
+          ]
+        },
+        {
+          "label": "Check the evidence",
+          "description": "Wait for a five-minute window with at least 200 candidate requests. At 1% errors or above, restore stable traffic. Below 1%, promote.",
+          "targets": [
+            "edge:new->metrics",
+            "edge:metrics->gate",
+            "node:gate"
+          ]
+        },
+        {
+          "label": "Promote",
+          "description": "With 240 requests and one error the rate is below 1%. Shift all traffic to the tested digest.",
+          "targets": [
+            "edge:gate->promote",
+            "node:promote"
+          ]
+        },
+        {
+          "label": "Observe full load",
+          "description": "Check full-load metrics before retiring the old replicas.",
+          "targets": [
+            "edge:promote->watch",
+            "node:watch"
+          ]
+        }
+      ],
+      "resources": {
+        "route": {
+          "kind": "Ingress",
+          "detail": "Weighted routing starts at 95% stable and 5% candidate."
+        },
+        "old": {
+          "kind": "Deployment",
+          "detail": "The prior digest remains available for rollback."
+        },
+        "new": {
+          "kind": "Deployment",
+          "detail": "Run the exact digest that passed preview."
+        },
+        "gate": {
+          "kind": "Job",
+          "detail": "Evaluate only observations from the candidate cohort."
+        }
+      },
+      "kind": "diagram",
+      "key": "traffic",
+      "title": "Canary traffic and recovery",
+      "group": "Release rehearsal",
+      "base_label": "Healthy window",
+      "variants": [
+        {
+          "id": "regression",
+          "label": "Error budget breached",
+          "description": "A complete window triggers rollback and parallel recovery checks.",
+          "spec": "flowchart TD\nroute[Traffic split] -->|95%| old[Stable replicas]\nroute -->|5%| new[Canary replicas]\nnew --> metrics[Candidate metrics]\nmetrics --> gate[Evaluate window]\ngate -->|limit exceeded| revert[Restore stable route]\nrevert --> verify[Verify recovery]\nrevert --> archive[Keep evidence]",
+          "walkthrough": [
+            {
+              "label": "Isolate the cohort",
+              "description": "Send 5% of requests to the candidate. Keep its error counts separate from stable traffic.",
+              "targets": [
+                "node:route",
+                "edge:route->old",
+                "edge:route->new"
+              ]
+            },
+            {
+              "label": "Check the evidence",
+              "description": "Wait for a five-minute window with at least 200 candidate requests. At 1% errors or above, restore stable traffic. Below 1%, promote.",
+              "targets": [
+                "edge:new->metrics",
+                "edge:metrics->gate",
+                "node:gate"
+              ]
+            },
+            {
+              "label": "Restore the route",
+              "description": "Five errors in 250 requests is 2%. Route all traffic back to the stable digest.",
+              "targets": [
+                "edge:gate->revert",
+                "node:revert"
+              ]
+            },
+            {
+              "label": "Verify and preserve",
+              "description": "Check that stable traffic recovers and retain the failed digest and its metric window for investigation.",
+              "targets": [
+                "edge:revert->verify",
+                "node:verify",
+                "edge:revert->archive",
+                "node:archive"
+              ]
+            }
+          ],
+          "resources": {
+            "route": {
+              "kind": "Ingress",
+              "detail": "Weighted routing starts at 95% stable and 5% candidate."
+            },
+            "old": {
+              "kind": "Deployment",
+              "detail": "The prior digest remains available for rollback."
+            },
+            "new": {
+              "kind": "Deployment",
+              "detail": "Run the exact digest that passed preview."
+            },
+            "gate": {
+              "kind": "Job",
+              "detail": "Evaluate only observations from the candidate cohort."
+            }
+          }
+        },
+        {
+          "id": "quiet",
+          "label": "Low traffic",
+          "description": "An incomplete window takes the resampling loop or the timeout exit.",
+          "spec": "flowchart TD\nroute[Traffic split] -->|95%| old[Stable replicas]\nroute -->|5%| new[Canary replicas]\nnew --> metrics[Candidate metrics]\nmetrics --> gate[Evaluate window]\ngate -->|low volume| hold[Hold at five percent]\nhold -->|sample again| metrics\nhold -->|15 min elapsed| owner[Request owner ruling]",
+          "walkthrough": [
+            {
+              "label": "Isolate the cohort",
+              "description": "Send 5% of requests to the candidate. Keep its error counts separate from stable traffic.",
+              "targets": [
+                "node:route",
+                "edge:route->old",
+                "edge:route->new"
+              ]
+            },
+            {
+              "label": "Check the evidence",
+              "description": "Wait for a five-minute window with at least 200 candidate requests. At 1% errors or above, restore stable traffic. Below 1%, promote.",
+              "targets": [
+                "edge:new->metrics",
+                "edge:metrics->gate",
+                "node:gate"
+              ]
+            },
+            {
+              "label": "Hold the current split",
+              "description": "Forty requests with zero errors is too little evidence to promote. Keep the candidate at 5% and sample again.",
+              "targets": [
+                "edge:gate->hold",
+                "edge:hold->metrics"
+              ]
+            },
+            {
+              "label": "Bound the wait",
+              "description": "After fifteen minutes, request the owner’s ruling. Do not silently promote when traffic stays low.",
+              "targets": [
+                "edge:hold->owner",
+                "node:owner"
+              ]
+            }
+          ],
+          "resources": {
+            "route": {
+              "kind": "Ingress",
+              "detail": "Weighted routing starts at 95% stable and 5% candidate."
+            },
+            "old": {
+              "kind": "Deployment",
+              "detail": "The prior digest remains available for rollback."
+            },
+            "new": {
+              "kind": "Deployment",
+              "detail": "Run the exact digest that passed preview."
+            },
+            "gate": {
+              "kind": "Job",
+              "detail": "Evaluate only observations from the candidate cohort."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "decision",
+      "title": "What happens when the canary stays quiet?",
+      "group": "Release rehearsal",
+      "prompt": "Inspect the low-traffic branch in the [traffic diagram](#ref-traffic). Choose who owns the timeout.",
+      "content": [
+        {
+          "type": "table",
+          "columns": [
+            "Candidate window",
+            "Observation",
+            "Proposed route"
+          ],
+          "rows": [
+            [
+              "240 requests · 1 error",
+              "0.42% errors",
+              "Promote"
+            ],
+            [
+              "250 requests · 5 errors",
+              "2% errors",
+              "Restore stable"
+            ],
+            [
+              "40 requests · 0 errors",
+              "Insufficient volume",
+              "Hold, then escalate"
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "id": "owner",
+          "label": "Ask the release owner",
+          "recommended": true,
+          "tradeoffs": "Keeps the candidate available for inspection. Requires an owner to respond."
+        },
+        {
+          "id": "stable",
+          "label": "Restore stable automatically",
+          "tradeoffs": "Limits exposure after the deadline. A quiet release may need another rehearsal."
+        }
+      ]
+    },
+    {
+      "kind": "plan",
+      "title": "Run the rehearsal",
+      "group": "Release rehearsal",
+      "nodes": [
+        {
+          "id": "ci",
+          "label": "Rehearse the promotion gate",
+          "description": "Break an old-client contract in preview while keeping the image build green.",
+          "deliverable": "The failed revision has an image but no promotion record."
+        },
+        {
+          "id": "traffic",
+          "label": "Exercise all three routing outcomes",
+          "description": "Replay the three example windows from the decision table.",
+          "deliverable": "A route change or hold is recorded for each window."
+        },
+        {
+          "id": "recover",
+          "label": "Confirm rollback",
+          "description": "Restore stable traffic and inspect both recovery branches.",
+          "deliverable": "Stable metrics recover and the failed window remains available."
+        }
+      ]
+    }
+  ]
+}

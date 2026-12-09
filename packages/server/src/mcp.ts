@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { tools } from '../../core/src/schema.ts'
 import {
   catalog,
+  contentMarkdown,
   itemMarkdown,
   serverInstructions,
   toolHelp,
@@ -36,6 +37,13 @@ export function mcp(dispatch) {
     'Choose an interaction and find its authoring reference.',
     'application/json',
     () => JSON.stringify(catalog),
+  )
+  resource(
+    'Content blocks',
+    catalog.content.uri,
+    'Compose Markdown, comparison tables, source and diffs in items, options and sections.',
+    'text/markdown',
+    contentMarkdown,
   )
   for (const item of catalog.items)
     resource(item.kind, item.uri, item.purpose, 'text/markdown', () =>

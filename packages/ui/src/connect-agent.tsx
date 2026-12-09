@@ -1,3 +1,4 @@
+import { Input } from './components/ui/input'
 import React, { useRef, useState } from 'react'
 import { Icon } from './components/icon'
 import { Button } from './components/ui/button'
@@ -38,7 +39,7 @@ export function ConnectAgent() {
         <div>
           <label htmlFor="agent-endpoint">MCP endpoint</label>
           <div className="connect-endpoint">
-            <input
+            <Input
               ref={field}
               id="agent-endpoint"
               value={endpoint}

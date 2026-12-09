@@ -1,6 +1,8 @@
+import { orbitalArt } from './orbital-art'
 import React, { useEffect, useState } from 'react'
-import { Appearance } from './appearance'
-import { VoiceSettings } from './voice-settings'
+import { WorkspaceHeader } from './workspace-header'
+import { Input } from './components/ui/input'
+import { Select, SelectOption } from './components/ui/select'
 import { ConnectAgent } from './connect-agent'
 import { Icon } from './components/icon'
 import { buttonVariants } from './components/ui/button'
@@ -61,36 +63,36 @@ export function Home() {
       window.removeEventListener('focus', refresh)
     }
   }, [retry])
+  const [query, setQuery] = useState('')
+  const [mode, setMode] = useState('all')
+  const visible = reviews.filter(
+    (r) =>
+      (mode === 'all' || mode === r.mode) &&
+      r.title.toLowerCase().includes(query.trim().toLowerCase()),
+  )
   const latest = reviews[0]
   return (
     <div className="home">
-      <header className="home-header">
-        <div className="home-header-inner">
-          <a className="wordmark" href="/" aria-label="Janotate home">
-            Janotate
-          </a>
-          <nav aria-label="Workspace navigation">
-            <a href="#open-reviews" aria-current="location">
-              Reviews
-            </a>
-            <a href="/decisions">Decision log</a>
-            <a href="/docs/" aria-label="Documentation">
-              Docs
-            </a>
-          </nav>
-          <div className="workspace-preferences">
-            <Appearance />
-            <VoiceSettings />
-          </div>
-        </div>
-      </header>
+      <WorkspaceHeader current="Reviews" />
       <main className="home-main">
-        <section className="home-hero" aria-labelledby="home-title">
+        <div className="library-heading">
+          <h1 id="home-title">Review workspace</h1>
+        </div>
+        <section
+          className="home-hero"
+          {...orbitalArt}
+          aria-label="Current review"
+        >
           <div className="home-hero-copy">
-            <h1 id="home-title">Review workspace</h1>
+            <span className="feature-label">
+              <Icon name={latest ? 'workspace' : 'layers'} />
+              {latest ? 'Last active review' : 'Getting started'}
+            </span>
+            <h2>{latest?.title ?? 'Open your first review'}</h2>
             <p>
-              Annotate plans, discuss code changes, and send decisions back to
-              your coding agent.
+              {latest
+                ? `${latest.item_count} ${latest.item_count === 1 ? 'item' : 'items'} · Updated ${timestamp.format(new Date(latest.updated_at))}`
+                : 'Connect your coding agent to start reviewing plans and code together.'}
             </p>
             <div className="home-hero-actions">
               <a
@@ -102,14 +104,21 @@ export function Home() {
                 <Icon name="arrow" />
               </a>
               {latest && (
-                <a className="home-guide-link" href="/docs/">
-                  Quick start
+                <a
+                  className="home-guide-link"
+                  href={'/review/' + latest.id + '?view=overview'}
+                >
+                  View review map
                 </a>
               )}
             </div>
           </div>
           <div className="home-art" aria-hidden="true">
-            <div className="home-emblem" />
+            <div className="portal-frame portal-back" />
+            <div className="portal-frame portal-middle" />
+            <div className="portal-frame portal-front">
+              <div className="home-emblem" />
+            </div>
           </div>
         </section>
         <div className="home-workspace">
@@ -119,7 +128,33 @@ export function Home() {
             aria-labelledby="home-reviews-title"
           >
             <div className="home-reviews-heading">
-              <h2 id="home-reviews-title">Open reviews</h2>
+              <h2 id="home-reviews-title">
+                Open reviews <span>{reviews.length}</span>
+              </h2>
+              {reviews.length > 0 && (
+                <div className="library-tools">
+                  <label>
+                    <Icon name="search" size={15} />
+                    <Input
+                      aria-label="Filter reviews by title"
+                      type="search"
+                      placeholder="Filter by title"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                  <Select
+                    size="sm"
+                    aria-label="Review mode filter"
+                    value={mode}
+                    onValueChange={setMode}
+                  >
+                    <SelectOption value="all">All modes</SelectOption>
+                    <SelectOption value="workspace">Workspace</SelectOption>
+                    <SelectOption value="session">Session</SelectOption>
+                  </Select>
+                </div>
+              )}
             </div>
             {state === 'loading' && (
               <p className="home-feedback" role="status">
@@ -146,9 +181,9 @@ export function Home() {
             )}
             {reviews.length > 0 && (
               <ul className="home-review-list">
-                {reviews.map((review) => (
+                {visible.map((review) => (
                   <li key={review.id} data-mode={review.mode}>
-                    <a href={reviewUrl(review.id)}>
+                    <a href={'/review/' + review.id + '?view=overview'}>
                       <span className="home-review-icon">
                         <Icon
                           name={
@@ -176,6 +211,19 @@ export function Home() {
                   </li>
                 ))}
               </ul>
+            )}
+            {reviews.length > 0 && !visible.length && (
+              <p className="home-feedback" role="status">
+                No matching reviews.{' '}
+                <button
+                  onClick={() => {
+                    setMode('all')
+                    setQuery('')
+                  }}
+                >
+                  Clear filters
+                </button>
+              </p>
             )}
           </section>
           <ConnectAgent />

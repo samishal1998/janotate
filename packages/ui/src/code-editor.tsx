@@ -66,6 +66,7 @@ function editDbml(source: string, update: ViewUpdate) {
 export default function CodeEditor({
   filename,
   language,
+  keywords = undefined,
   value,
   change,
   readOnly,
@@ -80,7 +81,21 @@ export default function CodeEditor({
     EditorState.readOnly.of(readOnly),
     EditorView.editable.of(!readOnly),
   ]
+  const keywordList = (keywords ?? []).join(' ')
   useEffect(() => {
+    const words = new Set(keywordList.split(' '))
+    const syntax = keywordList
+      ? StreamLanguage.define({
+          token(stream) {
+            if (stream.eatSpace()) return null
+            const match = stream.match(/^[a-zA-Z_][a-zA-Z_0-9]*/)
+            if (Array.isArray(match))
+              return words.has(match[0]) ? 'keyword' : null
+            stream.next()
+            return null
+          },
+        })
+      : undefined
     const editor = new EditorView({
       parent: root.current,
       state: EditorState.create({
@@ -91,13 +106,14 @@ export default function CodeEditor({
           highlightActiveLine(),
           keymap.of([...historyKeymap, ...defaultKeymap]),
           syntaxHighlighting(classHighlighter),
-          language === 'dbml'
-            ? dbmlSyntax
-            : language === 'json'
-              ? json()
-              : language === 'text'
-                ? []
-                : javascript({ typescript: language === 'typescript' }),
+          syntax ??
+            (language === 'dbml'
+              ? dbmlSyntax
+              : language === 'json'
+                ? json()
+                : ['javascript', 'typescript'].includes(language)
+                  ? javascript({ typescript: language === 'typescript' })
+                  : []),
           access.current.of(permissions()),
           EditorView.contentAttributes.of({
             'aria-label': filename,
@@ -125,7 +141,7 @@ export default function CodeEditor({
       editor.destroy()
       view.current = null
     }
-  }, [filename, language])
+  }, [filename, language, keywordList])
   useEffect(() => {
     view.current?.dispatch({
       effects: access.current.reconfigure(permissions()),

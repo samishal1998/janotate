@@ -40,6 +40,17 @@ test('agent skill and references work offline before the workspace exists', () =
       ref.markdown.match(/```json\n([\s\S]+?)\n```/)[1],
     )
     assert(tools.review_open.safeParse(example.arguments).success)
+    const content = JSON.parse(run('context', 'content', '--json'))
+    const mixed = JSON.parse(
+      readFileSync('packages/docs/public/examples/mixed-decision.json', 'utf8'),
+    )
+    assert.deepEqual(
+      JSON.parse(content.markdown.match(/```json\n([\s\S]+?)\n```/)[1]),
+      mixed,
+    )
+    assert(tools.review_open.safeParse(mixed).success)
+    mixed.items[0].content[1].rows.push(['incomplete'])
+    assert(!tools.review_open.safeParse(mixed).success)
     const expected = run('skill')
     const file = run('skill', 'install')
     assert.equal(file, join(project, '.agents/skills/janotate/SKILL.md'))
@@ -88,6 +99,10 @@ test('an agent discovers guidance over HTTP and stdio and imports the packaged P
       const read = async (uri: string) =>
         (await client.readResource({ uri })).contents[0].text as string
       assert.match(await read('janotate://agent/workflow'), /after_comment/)
+      assert.match(
+        await read('janotate://agent/content'),
+        /Version|comparison/i,
+      )
       const { items } = JSON.parse(await read('janotate://agent/catalog'))
       for (const item of items) {
         assert(resources.some((r) => r.uri === item.uri))

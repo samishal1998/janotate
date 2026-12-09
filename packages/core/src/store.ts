@@ -1,6 +1,12 @@
 import { decisionLog } from './log.ts'
 import { prLocation } from './pr-review.ts'
 import { prQuoteOffset } from './pr-passage.ts'
+import {
+  replayHistory,
+  originalTips,
+  historyAnswer,
+  type GitPlan,
+} from './git-plan.ts'
 import { payloads, catalogAnswer } from './catalog.ts'
 import { itemSchema, commentInput, type ItemInput } from './schema.ts'
 import { DatabaseSync } from 'node:sqlite'
@@ -153,7 +159,7 @@ export function openStore(path: string, exportFolder?: string) {
   function addComment(id, key, input, author = 'user', previous = null) {
     const item = current(id, key)
     const c = commentInput.parse(input)
-    if (item.kind === 'html' && c.anchor.type !== 'item')
+    if (item.kind === 'html' && !item.display_only && c.anchor.type !== 'item')
       throw Error('invalid_items: HTML requires an item anchor')
     const parent =
       c.parent_id &&
@@ -215,6 +221,16 @@ export function openStore(path: string, exportFolder?: string) {
       value = custom ? answer.other : answer.option
       if (recommended && (custom || recommended.id !== value))
         status = 'corrected'
+    } else if (item.kind === 'git_history') {
+      const plan = historyAnswer.parse(answer)
+      if (plan.base_revision !== item.revision)
+        throw Error('History snapshot has changed')
+      replayHistory(item.snapshot, plan.operations)
+      value = {
+        ...plan,
+        base: item.snapshot.base,
+        expected_tips: originalTips(item.snapshot),
+      }
     } else if (item.kind === 'dbml' && answer.format === 'unified_diff') {
       const edited = dbmlText(item, answer)
       value = dbmlPatch(item, edited)
@@ -261,7 +277,7 @@ export function openStore(path: string, exportFolder?: string) {
   }
   function acceptHtml(id, key, revision, value) {
     const item = current(id, key)
-    if (item.kind !== 'html' || item.revision !== revision)
+    if (item.kind !== 'html' || item.display_only || item.revision !== revision)
       throw Error('invalid_items: revision')
     db.prepare(
       "UPDATE item SET skipped=0,value_json=?,status='confirmed',source_by='user',source_basis='stated' WHERE id=?",
@@ -345,23 +361,36 @@ export function openStore(path: string, exportFolder?: string) {
         if (!parsed.success)
           throw Error('invalid_items: patch ' + parsed.error.message)
         const revised = parsed.data
+        if ('key' in patch && revised.key !== old.key)
+          throw Error('invalid_items: item keys are permanent')
+        if (
+          !reply &&
+          (parent ||
+            old.value !== undefined ||
+            old.skipped ||
+            comments(id).some((c) => c.item_id === key))
+        )
+          throw Error(
+            'invalid_items: explain revisions to an answered or discussed item',
+          )
         const thread = parent
           ? comments(id).find((c) => c.item_id === key && c.id === parent)
           : comments(id)
               .filter((c) => c.item_id === key)
               .at(-1)
         if (parent && !thread) throw Error('not_found: parent_id')
-        addComment(
-          id,
-          key,
-          {
-            body: reply,
-            anchor: thread?.anchor ?? { type: 'item' },
-            parent_id: thread?.id,
-          },
-          'agent',
-          body,
-        )
+        if (reply)
+          addComment(
+            id,
+            key,
+            {
+              body: reply,
+              anchor: thread?.anchor ?? { type: 'item' },
+              parent_id: thread?.id,
+            },
+            'agent',
+            body,
+          )
         db.prepare(
           "UPDATE item SET title=?,body_json=?,revision=revision+1,skipped=0,value_json=NULL,status='asked',source_by='agent' WHERE id=?",
         ).run(revised.title, JSON.stringify(revised), key)
@@ -434,6 +463,7 @@ export function openStore(path: string, exportFolder?: string) {
         | { option: string }
         | { other: string }
         | { code: string }
+        | GitPlan
         | DbmlPatch
         | { values: Record<string, string> }
       >,

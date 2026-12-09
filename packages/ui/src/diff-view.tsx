@@ -1,3 +1,4 @@
+import { DisclosureHeading } from './components/ui/disclosure-heading'
 import React, { useMemo, useState } from 'react'
 import {
   Diff,
@@ -82,8 +83,16 @@ function PatchHunk({ path, selected, patch, layout, language, comment }) {
     if (selected) setOpen(true)
   }, [selected])
   return (
-    <details data-guide-path={path} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{patch.split('\n', 1)[0]}</summary>
+    <details
+      className="review-disclosure"
+      data-guide-path={path}
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <DisclosureHeading icon="code" detail={patch.split('\n', 1)[0]}>
+        {patch.match(/^@@[^@]+@@[ \t]*([^\n]*)/)?.[1]?.trim() ||
+          'Hunk ' + (Number(path.split(':').at(-1)) + 1)}
+      </DisclosureHeading>
       {open && (
         <>
           <Expanded patch={patch} layout={layout} language={language} />

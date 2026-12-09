@@ -1,3 +1,5 @@
+import { historySnapshot } from './git-plan.ts'
+import { contentBlocks } from './content.ts'
 import { z } from 'zod'
 import { lottieAnimation } from './lottie.ts'
 import { prReport } from './pr-review.ts'
@@ -87,7 +89,13 @@ const resources = z.record(
   }),
 )
 export const languages = z.enum(['javascript', 'typescript', 'json', 'text'])
+const sourceLanguage = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_+#.-]{0,31}$/)
+const keywords = z
+  .array(z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/))
+  .max(256)
+  .optional()
 export const payloads = {
+  git_history: { snapshot: historySnapshot },
   pr_review: { report: prReport },
   dbml: {
     source_text: z.string().min(1).max(100000),
@@ -95,7 +103,14 @@ export const payloads = {
     filename: text.optional(),
   },
   proposal: {
-    sections: list(entry.extend({ body: z.string().min(1).max(100000) })),
+    sections: list(
+      entry
+        .extend({
+          body: z.string().min(1).max(100000).optional(),
+          content: contentBlocks.optional(),
+        })
+        .refine((s) => !!(s.body || s.content), 'Provide body or content'),
+    ),
   },
   ranking: { entries: list(entry.extend({ description: text.optional() })) },
   range: {
@@ -119,7 +134,12 @@ export const payloads = {
         ),
     ),
   },
-  code: { filename: text, language: languages, code: z.string().max(100000) },
+  code: {
+    filename: text,
+    language: sourceLanguage,
+    keywords,
+    code: z.string().max(100000),
+  },
   digest: { entries: list(entry.extend({ summary: text })) },
   lottie: {
     animation: lottieAnimation,
@@ -156,7 +176,14 @@ export const payloads = {
     ),
   },
   function_overview: {
-    blocks: list(entry.extend({ code: text, language: languages.optional() })),
+    blocks: list(
+      entry.extend({
+        code: z.string().max(100000),
+        baseline: z.string().max(100000).optional(),
+        language: sourceLanguage.optional(),
+        keywords,
+      }),
+    ),
   },
   plan: {
     nodes: list(node).refine(
@@ -182,7 +209,7 @@ export function graph(source: string) {
   if (!/^(flowchart|graph) (TD|TB|LR)$/.test(header))
     throw Error('Invalid flowchart direction')
   const nodes = new Map<string, string>(),
-    edges = []
+    edges: [string, string, string?][] = []
   function parse(raw: string) {
     const m = /^([\w-]+)(?:\[([^\]]+)\])?$/.exec(raw.trim())
     if (!m) throw Error('Invalid node')
@@ -190,8 +217,14 @@ export function graph(source: string) {
     return m[1]
   }
   for (const line of lines) {
-    const ids = line.split('-->').map(parse)
-    for (let n = 1; n < ids.length; n++) edges.push([ids[n - 1], ids[n]])
+    const [first, ...connections] = line.split('-->')
+    let from = parse(first)
+    for (const connection of connections) {
+      const label = /^\s*\|([^|]+)\|/.exec(connection)
+      const to = parse(label ? connection.slice(label[0].length) : connection)
+      edges.push(label ? [from, to, label[1].trim()] : [from, to])
+      from = to
+    }
   }
   if (!nodes.size) throw Error('Empty diagram')
   return { nodes: [...nodes], edges, horizontal: header.endsWith('LR') }

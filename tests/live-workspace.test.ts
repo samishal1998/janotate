@@ -41,7 +41,8 @@ test('live annotated proposal, guided window, saved appearance, ranking, ranges 
     const page = await browser.newPage({ colorScheme: 'dark' })
     page.setDefaultTimeout(6500)
     await page.goto(r.url)
-    await page.getByLabel('Appearance').selectOption('light')
+    await page.getByLabel('Appearance').click()
+    await page.getByRole('option', { name: 'Light', exact: true }).click()
     await page.reload()
     await page.waitForFunction(
       () => document.documentElement.dataset.theme === 'light',
@@ -188,7 +189,7 @@ test('live annotated proposal, guided window, saved appearance, ranking, ranges 
     assert.equal(
       await board
         .getByRole('combobox', { name: 'Overnight alerts' })
-        .inputValue(),
+        .textContent(),
       'in scope',
     )
     await board.getByRole('button', { name: 'Save answer' }).click()

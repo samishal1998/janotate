@@ -19,6 +19,10 @@ export function reviewService(
     }
     const id = args.review_id,
       store = locate(id)
+    if (name === 'review_close') {
+      if (store.state(id) !== 'cancelled') store.cancel(id)
+      return { state: store.state(id) }
+    }
     if (name === 'discussion_reply')
       return store.reply(id, args.item_id, args.parent_id, args.reply)
     if (name === 'item_update')

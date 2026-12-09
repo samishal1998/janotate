@@ -1,4 +1,4 @@
-import { NativeSelect, NativeSelectOption } from './components/ui/native-select'
+import { Select, SelectOption } from './components/ui/select'
 import React, { useState } from 'react'
 import { dbmlText } from '../../core/src/dbml-patch'
 import { itemStops, type GuideStop } from './guide-stops'
@@ -368,28 +368,26 @@ export function Journey({ review, answers, visibleItem, onVisit }) {
         </div>
         {!collapsed && (
           <div id={contentId} className="guide-content">
-            <NativeSelect
+            <Select
               className="w-full"
               size="sm"
               aria-label="Guide route"
               value={mode}
-              onChange={(e) => {
-                setMode(e.target.value)
+              onValueChange={(value) => {
+                setMode(value)
                 visit(
-                  e.target.value === 'review'
+                  value === 'review'
                     ? outline
-                    : e.target.value === 'plan'
+                    : value === 'plan'
                       ? plan
                       : discussion,
                   0,
                 )
               }}
             >
-              <NativeSelectOption value="review">
-                Full review
-              </NativeSelectOption>
+              <SelectOption value="review">Full review</SelectOption>
               {plan.length > 0 && (
-                <NativeSelectOption
+                <SelectOption
                   value="plan"
                   aria-label={
                     hasPlan && hasProposal
@@ -398,12 +396,10 @@ export function Journey({ review, answers, visibleItem, onVisit }) {
                   }
                 >
                   {planLabel}
-                </NativeSelectOption>
+                </SelectOption>
               )}
-              <NativeSelectOption value="discussion">
-                Threads
-              </NativeSelectOption>
-            </NativeSelect>
+              <SelectOption value="discussion">Threads</SelectOption>
+            </Select>
             {active && (
               <div className="guide-active" aria-live="polite">
                 <div className="guide-item-name">

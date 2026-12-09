@@ -1,3 +1,4 @@
+import { contentSummary } from '../../core/src/content.ts'
 import { flatten, graph } from '../../core/src/catalog.ts'
 import type { Schema } from './dbml-model'
 
@@ -105,7 +106,7 @@ function buildStops(i, draft, schema?: Schema): GuideStop[] {
         add(
           o.label,
           'option:' + o.id,
-          o.tradeoffs,
+          [o.tradeoffs, contentSummary(o.content)].filter(Boolean).join('\n\n'),
           o.id === chosen
             ? 'Selected'
             : !draft && i.status === 'defaulted' && i.default === o.id
@@ -123,7 +124,12 @@ function buildStops(i, draft, schema?: Schema): GuideStop[] {
       break
     }
     case 'proposal':
-      for (const s of i.sections) add(s.label, 'section:' + s.id, s.body)
+      for (const s of i.sections)
+        add(
+          s.label,
+          'section:' + s.id,
+          [s.body, contentSummary(s.content)].filter(Boolean).join('\n\n'),
+        )
       break
     case 'plan':
       for (const n of flatten(i.nodes))

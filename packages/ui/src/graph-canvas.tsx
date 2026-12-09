@@ -28,6 +28,7 @@ export type GraphEdge = {
   label?: string
   sourcePort?: string
   targetPort?: string
+  caption?: string
   cardinality?: string
 }
 const Selection = React.createContext({
@@ -53,6 +54,24 @@ function Resource({ data }: { data: GraphNode & { horizontal: boolean } }) {
         position={data.horizontal ? Position.Left : Position.Top}
         isConnectable={false}
       />
+      {!data.fields && (
+        <>
+          <Handle
+            id="return-out"
+            type="source"
+            position={data.horizontal ? Position.Top : Position.Left}
+            style={{ opacity: 0 }}
+            isConnectable={false}
+          />
+          <Handle
+            id="return-in"
+            type="target"
+            position={data.horizontal ? Position.Top : Position.Left}
+            style={{ opacity: 0 }}
+            isConnectable={false}
+          />
+        </>
+      )}
       <div className="graph-card-head">
         <Icon
           name={
@@ -175,6 +194,20 @@ export default function GraphCanvas({
     )
     return () => cancelAnimationFrame(frame)
   }, [layout])
+  const returnEdges = useMemo(() => {
+    const axis = horizontal ? 'x' : 'y'
+    const rank = new Map(
+      layout.filter((n) => !n.data.fields).map((n) => [n.id, n.position[axis]]),
+    )
+    return new Set(
+      edges
+        .filter(
+          (e) =>
+            !e.sourcePort && !e.targetPort && rank.get(e.to) < rank.get(e.from),
+        )
+        .map((e) => e.id),
+    )
+  }, [layout, edges, horizontal])
   const lines = useMemo(
     () =>
       edges.map((e) => {
@@ -189,9 +222,11 @@ export default function GraphCanvas({
           id: e.id,
           source: e.from,
           target: e.to,
-          sourceHandle: e.sourcePort ?? 'out',
-          targetHandle: e.targetPort ?? 'in',
-          label: e.cardinality,
+          sourceHandle:
+            e.sourcePort ?? (returnEdges.has(e.id) ? 'return-out' : 'out'),
+          targetHandle:
+            e.targetPort ?? (returnEdges.has(e.id) ? 'return-in' : 'in'),
+          label: e.caption ?? e.cardinality,
           type: 'smoothstep',
           className: active ? 'walkthrough-edge' : undefined,
           ariaLabel: e.label ?? e.id,
@@ -202,13 +237,16 @@ export default function GraphCanvas({
           markerEnd: { type: MarkerType.ArrowClosed, color },
         }
       }),
-    [edges, selected, highlighted],
+    [edges, selected, highlighted, returnEdges],
   )
   return (
     <Selection.Provider value={{ selected, highlighted, pick: onSelect }}>
       <div
         className="graph-surface"
         ref={host}
+        data-large-flow={
+          (!nodes.some((n) => n.fields) && nodes.length >= 6) || undefined
+        }
         data-walkthrough={children ? true : undefined}
         data-walkthrough-playing={playing || undefined}
       >

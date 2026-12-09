@@ -1,3 +1,4 @@
+import { phononReady, phononSetup } from './phonon.ts'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import {
@@ -20,11 +21,12 @@ import {
 } from './voice-packs.ts'
 
 const names = {
+  phonon: 'Phonon 40M English',
   kitten: 'Kitten Nano 0.8',
   kokoro: 'Kokoro 82M v1.0',
   elevenlabs: 'ElevenLabs-compatible',
 } as const
-type Model = VoicePackId | 'elevenlabs' | null
+type Model = VoicePackId | 'phonon' | 'elevenlabs' | null
 type Settings = {
   model: Model
   revision?: string
@@ -47,7 +49,12 @@ export function readVoiceSettings(data: string): Settings {
     const { model, revision, elevenlabs } = JSON.parse(contents)
     const config =
       elevenlabs === undefined ? undefined : elevenLabsConfig.parse(elevenlabs)
-    if (model === null || isPackId(model) || (model === 'elevenlabs' && config))
+    if (
+      model === null ||
+      model === 'phonon' ||
+      isPackId(model) ||
+      (model === 'elevenlabs' && config)
+    )
       return { model, revision, elevenlabs: config }
   } catch {
     /* Report a generic error, since the file can contain a credential. */
@@ -120,6 +127,8 @@ export async function setProjectVoice(
   model: Model,
   install?: (id: VoicePackId) => Promise<unknown>,
 ) {
+  if (model === 'phonon' && !(await phononReady()))
+    throw new MissingVoicePack(phononSetup)
   if (isPackId(model) && !voicePackStatus(model).installed) {
     if (!install)
       throw new MissingVoicePack(
@@ -169,10 +178,11 @@ export function voiceSettings(
   }
 }
 
-export function voiceStatus(data: string) {
+export async function voiceStatus(data: string) {
   const { model, revision } = readVoiceSettings(data)
   return {
     available:
+      (model === 'phonon' && (await phononReady())) ||
       model === 'elevenlabs' ||
       (isPackId(model) && voicePackStatus(model).installed),
     model,
@@ -227,9 +237,14 @@ export async function voiceCommand(data: string, args: string[]) {
   }
   if ((action !== 'install' && action !== 'use') || args.length > 2)
     throw Error(
-      'Usage: janotate voice install [kitten|kokoro], use <kitten|kokoro|elevenlabs>, configure-elevenlabs, forget-elevenlabs, status, or off',
+      'Usage: janotate voice install [kitten|kokoro], use <phonon|kitten|kokoro|elevenlabs>, configure-elevenlabs, forget-elevenlabs, status, or off',
     )
   const model = name ?? (action === 'install' ? 'kitten' : undefined)
+  if (action === 'use' && model === 'phonon') {
+    await setProjectVoice(data, model)
+    console.log('The local Phonon 40M voice is selected.')
+    return
+  }
   if (action === 'use' && model === 'elevenlabs') {
     await setProjectVoice(data, model)
     console.log('The ElevenLabs-compatible voice is selected.')

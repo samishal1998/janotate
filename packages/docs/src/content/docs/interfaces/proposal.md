@@ -2,6 +2,8 @@
 title: proposal
 ---
 
+For proposals with multiple sections, **Jump to section** moves keyboard focus to the selected heading. Each section with comments links to its first thread.
+
 Select a passage and choose **Comment on passage**. Saved text stays highlighted. Clicking a highlight opens its thread. Click the quoted text in the thread to find the passage again. Sections support paragraphs separated by blank lines. Keep section IDs stable when revising a proposal.
 
 <img alt="The words local receipt for each note highlighted in the delivery agreement" src="../../screenshots/proposal.png" />
@@ -41,3 +43,7 @@ The thread keeps its quoted text when the agent replies. Select the quote above 
   }
 }
 ```
+
+Section bodies support paragraphs, lists, emphasis, inline code, links and fenced code blocks. Fence a patch with `diff` for addition and deletion colors. Reviewers can select text across formatting boundaries to comment on the passage.
+
+Use [content blocks](../../reference/content/) to combine formatted prose, tables, snippets and diffs in a single review item.
